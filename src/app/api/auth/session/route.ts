@@ -20,7 +20,7 @@ export async function GET() {
 
     // Verify active status in database
     await connectToDatabase();
-    const employee = await Employee.findById(session.userId);
+    const employee = await Employee.findById(session.userId).lean();
     if (!employee || employee.status !== 'active') {
       const response = NextResponse.json({ error: 'Account has been deactivated' }, { status: 401 });
       // Delete session cookie

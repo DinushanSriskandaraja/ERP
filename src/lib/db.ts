@@ -35,6 +35,10 @@ export async function connectToDatabase() {
   if (!cached.promise) {
     const opts = {
       bufferCommands: false,
+      maxPoolSize: 10,
+      minPoolSize: 1,
+      serverSelectionTimeoutMS: 5000, // Fail fast if MongoDB Atlas selection hangs (5s instead of 30s)
+      socketTimeoutMS: 45000,        // Close socket after 45s of inactivity
     };
 
     cached.promise = mongoose.connect(MONGODB_URI, opts).then((mongooseInstance) => {

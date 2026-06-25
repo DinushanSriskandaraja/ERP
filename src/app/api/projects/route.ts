@@ -8,7 +8,8 @@ export async function GET() {
     const projects = await Project.find({})
       .populate('clientId')
       .populate('employees')
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1 })
+      .lean();
     return NextResponse.json(projects);
   } catch (error: any) {
     return NextResponse.json({ error: error.message || 'Failed to fetch projects' }, { status: 500 });

@@ -18,7 +18,7 @@ export async function GET(request: Request, { params }: RouteParams) {
     await connectToDatabase();
     const { token } = await params;
 
-    const proposal = await Proposal.findOne({ token }).populate('leadId').populate('clientId');
+    const proposal = await Proposal.findOne({ token }).populate('leadId').populate('clientId').lean();
     if (!proposal) {
       return NextResponse.json({ error: 'Proposal not found' }, { status: 404 });
     }

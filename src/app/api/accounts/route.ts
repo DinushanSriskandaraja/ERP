@@ -6,7 +6,7 @@ export async function GET() {
   try {
     await connectToDatabase();
     
-    const transactions = await AccountTransaction.find({}).sort({ date: -1 });
+    const transactions = await AccountTransaction.find({}).sort({ date: -1 }).lean();
 
     // Compute aggregates
     let totalIncome = 0;

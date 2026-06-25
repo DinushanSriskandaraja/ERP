@@ -10,7 +10,7 @@ export async function GET(request: Request, { params }: RouteParams) {
   try {
     await connectToDatabase();
     const { id } = await params;
-    const project = await Project.findById(id).populate('clientId').populate('employees');
+    const project = await Project.findById(id).populate('clientId').populate('employees').lean();
     if (!project) {
       return NextResponse.json({ error: 'Project not found' }, { status: 404 });
     }

@@ -10,7 +10,8 @@ export async function GET() {
     const invoices = await Invoice.find({})
       .populate('clientId')
       .populate('proposalId')
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1 })
+      .lean();
     return NextResponse.json(invoices);
   } catch (error: any) {
     return NextResponse.json({ error: error.message || 'Failed to fetch invoices' }, { status: 500 });

@@ -7,7 +7,7 @@ import crypto from 'crypto';
 export async function GET() {
   try {
     await connectToDatabase();
-    const proposals = await Proposal.find({}).populate('leadId').populate('clientId').sort({ createdAt: -1 });
+    const proposals = await Proposal.find({}).populate('leadId').populate('clientId').sort({ createdAt: -1 }).lean();
     return NextResponse.json(proposals);
   } catch (error: any) {
     return NextResponse.json({ error: error.message || 'Failed to fetch proposals' }, { status: 500 });

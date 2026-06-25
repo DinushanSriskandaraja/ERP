@@ -7,7 +7,7 @@ import { sendEmployeeWelcomeEmail } from '@/lib/mail';
 export async function GET() {
   try {
     await connectToDatabase();
-    const employees = await Employee.find({}).sort({ name: 1 });
+    const employees = await Employee.find({}).sort({ name: 1 }).lean();
     return NextResponse.json(employees);
   } catch (error: any) {
     return NextResponse.json({ error: error.message || 'Failed to fetch employees' }, { status: 500 });

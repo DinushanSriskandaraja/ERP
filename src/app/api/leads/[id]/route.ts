@@ -10,7 +10,7 @@ export async function GET(request: Request, { params }: RouteParams) {
   try {
     await connectToDatabase();
     const { id } = await params;
-    const lead = await Lead.findById(id);
+    const lead = await Lead.findById(id).lean();
     if (!lead) {
       return NextResponse.json({ error: 'Lead not found' }, { status: 404 });
     }

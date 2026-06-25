@@ -10,7 +10,7 @@ export async function GET(request: Request, { params }: RouteParams) {
   try {
     await connectToDatabase();
     const { id } = await params;
-    const tasks = await Task.find({ projectId: id }).populate('assigneeId').sort({ createdAt: 1 });
+    const tasks = await Task.find({ projectId: id }).populate('assigneeId').sort({ createdAt: 1 }).lean();
     return NextResponse.json(tasks);
   } catch (error: any) {
     return NextResponse.json({ error: error.message || 'Failed to fetch tasks' }, { status: 500 });
