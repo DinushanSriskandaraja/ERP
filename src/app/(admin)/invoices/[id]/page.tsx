@@ -112,7 +112,17 @@ export default function InvoicePreviewPage() {
     }
   };
 
-  const formatCurrency = (amount: number) => {
+  const formatCurrency = (amount: number, curr?: string) => {
+    const c = curr || 'USD';
+    if (c === 'LKR') {
+      return `Rs. ${amount.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })} LKR`;
+    }
+    if (c === 'GBP') {
+      return new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(amount);
+    }
+    if (c === 'AUD') {
+      return new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD' }).format(amount);
+    }
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
       currency: 'USD',
@@ -303,7 +313,7 @@ export default function InvoicePreviewPage() {
                   {invoice.status === 'paid' ? 'Amount Paid' : 'Amount Due'}
                 </h3>
                 <div className={`text-4xl font-black ${invoice.status === 'paid' ? 'text-emerald-600 dark:text-emerald-400' : 'text-primary'}`}>
-                  {formatCurrency(invoice.totalAmount)}
+                  {formatCurrency(invoice.totalAmount, invoice.currency)}
                 </div>
               </div>
             </div>
@@ -325,8 +335,8 @@ export default function InvoicePreviewPage() {
                   <tr key={idx} className="text-sm">
                     <td className="py-5 pr-4 font-medium text-foreground">{item.description}</td>
                     <td className="py-5 px-4 text-center text-muted-foreground">{item.quantity}</td>
-                    <td className="py-5 px-4 text-right text-muted-foreground">{formatCurrency(item.price)}</td>
-                    <td className="py-5 pl-4 text-right font-bold text-foreground">{formatCurrency(item.quantity * item.price)}</td>
+                    <td className="py-5 px-4 text-right text-muted-foreground">{formatCurrency(item.price, invoice.currency)}</td>
+                    <td className="py-5 pl-4 text-right font-bold text-foreground">{formatCurrency(item.quantity * item.price, invoice.currency)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -338,7 +348,7 @@ export default function InvoicePreviewPage() {
             <div className="w-full md:w-1/2 lg:w-1/3 space-y-3">
               <div className="flex justify-between items-center text-sm">
                 <span className="font-semibold text-muted-foreground">Subtotal</span>
-                <span className="font-medium text-foreground">{formatCurrency(invoice.totalAmount)}</span>
+                <span className="font-medium text-foreground">{formatCurrency(invoice.totalAmount, invoice.currency)}</span>
               </div>
               <div className="flex justify-between items-center text-sm">
                 <span className="font-semibold text-muted-foreground">Tax (0%)</span>
@@ -346,7 +356,7 @@ export default function InvoicePreviewPage() {
               </div>
               <div className="flex justify-between items-center pt-3 border-t-2 border-foreground/10">
                 <span className="font-black text-foreground uppercase tracking-wider">Total</span>
-                <span className="text-xl font-black text-foreground">{formatCurrency(invoice.totalAmount)}</span>
+                <span className="text-xl font-black text-foreground">{formatCurrency(invoice.totalAmount, invoice.currency)}</span>
               </div>
             </div>
           </div>

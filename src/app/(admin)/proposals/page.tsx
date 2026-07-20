@@ -41,7 +41,7 @@ interface Proposal {
   signatureName?: string;
   signedAt?: string;
   createdAt: string;
-  currency?: 'USD' | 'LKR';
+  currency?: 'USD' | 'LKR' | 'GBP' | 'AUD';
   version?: string;
   techStack?: string[];
   scopeOfWork?: string[];
@@ -105,7 +105,7 @@ export default function ProposalsPage() {
   };
 
   // Structured fields matching PDF templates
-  const [proposalCurrency, setProposalCurrency] = useState<'USD' | 'LKR'>('LKR');
+  const [proposalCurrency, setProposalCurrency] = useState<'USD' | 'LKR' | 'GBP' | 'AUD'>('LKR');
   const [customTech, setCustomTech] = useState('');
   const [techStack, setTechStack] = useState<string[]>(['Next.js', 'Tailwind CSS', 'Framer Motion']);
   const [scopeOfWork, setScopeOfWork] = useState<string[]>([
@@ -583,10 +583,16 @@ export default function ProposalsPage() {
     }
   };
 
-  const formatCurrency = (amount: number, curr?: 'USD' | 'LKR') => {
+  const formatCurrency = (amount: number, curr?: 'USD' | 'LKR' | 'GBP' | 'AUD') => {
     const c = curr || proposalCurrency;
     if (c === 'LKR') {
       return `Rs. ${amount.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })} LKR`;
+    }
+    if (c === 'GBP') {
+      return new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(amount);
+    }
+    if (c === 'AUD') {
+      return new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD' }).format(amount);
     }
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
@@ -858,11 +864,13 @@ export default function ProposalsPage() {
                       <label className="text-xs font-semibold text-muted-foreground">Proposal Currency</label>
                       <select
                         value={proposalCurrency}
-                        onChange={(e) => setProposalCurrency(e.target.value as 'USD' | 'LKR')}
+                        onChange={(e) => setProposalCurrency(e.target.value as 'USD' | 'LKR' | 'GBP' | 'AUD')}
                         className="w-full text-xs p-3 rounded-xl border border-border bg-card text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
                       >
                         <option value="LKR">LKR (Rs. / Sri Lankan Rupee)</option>
                         <option value="USD">USD ($ / US Dollar)</option>
+                        <option value="GBP">GBP (£ / British Pound)</option>
+                        <option value="AUD">AUD (A$ / Australian Dollar)</option>
                       </select>
                     </div>
                   </div>

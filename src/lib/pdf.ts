@@ -2,6 +2,17 @@ import PDFDocument from 'pdfkit';
 import path from 'path';
 import fs from 'fs';
 
+function getCurrencySymbol(currency: string = 'USD'): string {
+  switch (currency) {
+    case 'LKR': return 'Rs. ';
+    case 'GBP': return '£';
+    case 'AUD': return 'A$';
+    case 'USD':
+    default:
+      return '$';
+  }
+}
+
 /**
  * Generate a beautifully formatted signed Proposal PDF as a binary Buffer
  */
@@ -141,7 +152,7 @@ export function generateProposalPdf(proposal: any, companyProfile: any): Promise
           .text('Payment Milestones', 50, currentY);
         currentY += 20;
         proposal.paymentTerms.forEach((term: any) => {
-          const currencySym = proposal.currency === 'LKR' ? 'Rs. ' : '$';
+          const currencySym = getCurrencySymbol(proposal.currency);
           const formattedAmt = term.amount.toLocaleString();
           doc
             .fillColor('#0f172a')
@@ -164,7 +175,7 @@ export function generateProposalPdf(proposal: any, companyProfile: any): Promise
       doc.moveTo(50, currentY).lineTo(545, currentY).strokeColor('#ea580c').lineWidth(1.5).stroke();
       currentY += 10;
 
-      const currSym = proposal.currency === 'LKR' ? 'Rs. ' : '$';
+      const currSym = getCurrencySymbol(proposal.currency);
       const totalStr = `${currSym}${proposal.totalAmount.toLocaleString()}`;
       doc
         .fillColor('#ea580c')
@@ -320,13 +331,14 @@ export function generateInvoicePdf(invoice: any, client: any, companyProfile: an
 
       // Items
       doc.font('Helvetica').fillColor('#0f172a').fontSize(10);
+      const invCurrSym = getCurrencySymbol(invoice.currency);
       invoice.items.forEach((item: any) => {
         const itemTotal = item.quantity * item.price;
         doc
           .text(item.description, 50, currentY, { width: 280 })
           .text(item.quantity.toString(), 350, currentY)
-          .text('$' + item.price.toLocaleString(), 420, currentY)
-          .text('$' + itemTotal.toLocaleString(), 500, currentY);
+          .text(`${invCurrSym}${item.price.toLocaleString()}`, 420, currentY)
+          .text(`${invCurrSym}${itemTotal.toLocaleString()}`, 500, currentY);
         currentY += 20;
       });
 
@@ -339,7 +351,7 @@ export function generateInvoicePdf(invoice: any, client: any, companyProfile: an
         .fontSize(12)
         .text('TOTAL DUE:', 350, currentY)
         .fillColor('#ea580c')
-        .text('$' + invoice.totalAmount.toLocaleString(), 460, currentY);
+        .text(`${invCurrSym}${invoice.totalAmount.toLocaleString()}`, 460, currentY);
 
       doc.end();
     } catch (err) {

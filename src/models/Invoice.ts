@@ -14,6 +14,7 @@ export interface IInvoice extends Document {
   dueDate: Date;
   items: IInvoiceItem[];
   totalAmount: number;
+  currency: 'USD' | 'LKR' | 'GBP' | 'AUD';
   status: 'unpaid' | 'paid';
   paymentDate?: Date;
   createdAt: Date;
@@ -33,6 +34,11 @@ const InvoiceSchema = new Schema<IInvoice>({
   dueDate: { type: Date, required: true },
   items: [InvoiceItemSchema],
   totalAmount: { type: Number, required: true, default: 0 },
+  currency: {
+    type: String,
+    enum: ['USD', 'LKR', 'GBP', 'AUD'],
+    default: 'USD',
+  },
   status: {
     type: String,
     enum: ['unpaid', 'paid'],

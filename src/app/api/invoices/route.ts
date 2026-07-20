@@ -25,7 +25,7 @@ export async function POST(request: Request) {
   try {
     await connectToDatabase();
     const body = await request.json();
-    const { clientId, proposalId, dueDate, items, totalAmount } = body;
+    const { clientId, proposalId, dueDate, items, totalAmount, currency } = body;
 
     if (!clientId || !dueDate || !items || items.length === 0) {
       return Response.json({ error: 'Missing required fields' }, { status: 400 });
@@ -52,6 +52,7 @@ export async function POST(request: Request) {
       dueDate: new Date(dueDate),
       items,
       totalAmount,
+      currency: currency || 'USD',
       status: 'unpaid',
     });
 

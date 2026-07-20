@@ -26,6 +26,7 @@ interface Invoice {
   dueDate: string;
   items: InvoiceItem[];
   totalAmount: number;
+  currency?: 'USD' | 'LKR' | 'GBP' | 'AUD';
   status: 'unpaid' | 'paid';
   paymentDate?: string;
   createdAt: string;
@@ -67,6 +68,7 @@ export default function InvoicesPage() {
   const [selectedMilestoneIndex, setSelectedMilestoneIndex] = useState('');
   const [dueDate, setDueDate] = useState('');
   const [items, setItems] = useState<InvoiceItem[]>([{ description: '', quantity: 1, price: 0 }]);
+  const [currency, setCurrency] = useState<'USD' | 'LKR' | 'GBP' | 'AUD'>('USD');
   const [submitting, setSubmitting] = useState(false);
   const [updatingInvoiceId, setUpdatingInvoiceId] = useState<string | null>(null);
   const [sendingEmailId, setSendingEmailId] = useState<string | null>(null);
@@ -139,6 +141,10 @@ export default function InvoicesPage() {
 
     const prop = proposals.find((p) => p._id === propId);
     if (!prop) return;
+
+    if (prop.currency) {
+      setCurrency(prop.currency as any);
+    }
 
     const invoicedAmt = getInvoicedAmountForProposal(propId);
     const remaining = prop.totalAmount - invoicedAmt;
@@ -253,6 +259,7 @@ export default function InvoicesPage() {
           dueDate,
           items,
           totalAmount,
+          currency,
         }),
       });
 
@@ -264,6 +271,7 @@ export default function InvoicesPage() {
       setSelectedMilestoneIndex('');
       setDueDate('');
       setItems([{ description: '', quantity: 1, price: 0 }]);
+      setCurrency('USD');
       setShowAddModal(false);
       await fetchData();
     } catch (err) {
@@ -273,10 +281,11 @@ export default function InvoicesPage() {
     }
   };
 
-  const formatCurrency = (amount: number) => {
+  const formatCurrency = (amount: number, curr?: string) => {
+    const c = curr || 'USD';
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
-      currency: 'USD',
+      currency: c,
     }).format(amount);
   };
 
@@ -347,7 +356,7 @@ export default function InvoicesPage() {
                       </div>
                     </td>
                     <td className="px-6 py-4 font-bold text-foreground">
-                      {formatCurrency(inv.totalAmount)}
+                      {formatCurrency(inv.totalAmount, inv.currency)}
                     </td>
                     <td className="px-6 py-4">
                       <span className="text-xs text-muted-foreground">
@@ -432,7 +441,7 @@ export default function InvoicesPage() {
             </div>
 
             <form onSubmit={handleCreateInvoice} className="flex-1 overflow-y-auto p-6 space-y-5">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-muted-foreground">Select Client Company</label>
                   <select
@@ -447,6 +456,19 @@ export default function InvoicesPage() {
                         {c.companyName} ({c.contactName})
                       </option>
                     ))}
+                  </select>
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-muted-foreground">Invoice Currency</label>
+                  <select
+                    value={currency}
+                    onChange={(e) => setCurrency(e.target.value as 'USD' | 'LKR' | 'GBP' | 'AUD')}
+                    className="w-full text-xs p-3 rounded-xl border border-border bg-card text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                  >
+                    <option value="USD">USD ($)</option>
+                    <option value="LKR">LKR (Rs.)</option>
+                    <option value="GBP">GBP (£)</option>
+                    <option value="AUD">AUD (A$)</option>
                   </select>
                 </div>
                 <div className="space-y-1.5">
@@ -482,7 +504,7 @@ export default function InvoicesPage() {
                         })
                         .map((p) => (
                           <option key={p._id} value={p._id}>
-                            {p.title} ({formatCurrency(p.totalAmount)})
+                            {p.title} ({formatCurrency(p.totalAmount, p.currency)})
                           </option>
                         ))}
                     </select>
@@ -511,7 +533,7 @@ export default function InvoicesPage() {
                             });
                             return (
                               <option key={idx} value={idx} disabled={isMilestoneInvoiced}>
-                                {term.milestone} ({term.percentage}% - {formatCurrency(term.amount)}){' '}
+                                {term.milestone} ({term.percentage}% - {formatCurrency(term.amount, proposals.find(p => p._id === selectedProposalId)?.currency)}){' '}
                                 {isMilestoneInvoiced ? '(Already Invoiced)' : ''}
                               </option>
                             );
@@ -589,7 +611,7 @@ export default function InvoicesPage() {
               <div className="flex justify-between items-center border-t border-border pt-4 bg-muted/10 p-4 rounded-xl shrink-0">
                 <div className="flex flex-col">
                   <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">Grand Total</span>
-                  <span className="text-xl font-black text-foreground">{formatCurrency(calculateTotal())}</span>
+                  <span className="text-xl font-black text-foreground">{formatCurrency(calculateTotal(), currency)}</span>
                 </div>
                 <div className="flex gap-2">
                   <button

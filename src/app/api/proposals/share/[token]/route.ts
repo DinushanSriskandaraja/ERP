@@ -152,6 +152,7 @@ export async function POST(request: Request, { params }: RouteParams) {
             price: term.amount,
           }],
           totalAmount: term.amount,
+          currency: proposal.currency || 'USD',
           status: 'unpaid',
         });
         invoices.push(milestoneInvoice);
@@ -171,6 +172,7 @@ export async function POST(request: Request, { params }: RouteParams) {
         dueDate,
         items: proposal.items,
         totalAmount: proposal.totalAmount,
+        currency: proposal.currency || 'USD',
         status: 'unpaid',
       });
       invoices.push(invoice);

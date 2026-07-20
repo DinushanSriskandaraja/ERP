@@ -14,7 +14,7 @@ export interface IProposal extends Document {
   items: IProposalItem[];
   totalAmount: number;
   status: 'saved' | 'shared' | 'completed' | 'declined';
-  currency: 'USD' | 'LKR';
+  currency: 'USD' | 'LKR' | 'GBP' | 'AUD';
   version: string;
   token: string;
   signatureName?: string;
@@ -60,7 +60,7 @@ const ProposalSchema = new Schema<IProposal>({
   },
   currency: {
     type: String,
-    enum: ['USD', 'LKR'],
+    enum: ['USD', 'LKR', 'GBP', 'AUD'],
     default: 'USD',
   },
   version: {
