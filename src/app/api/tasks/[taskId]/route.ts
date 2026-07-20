@@ -16,7 +16,7 @@ export async function PUT(request: Request, { params }: RouteParams) {
 
     const task = await Task.findById(taskId);
     if (!task) {
-      return NextResponse.json({ error: 'Task not found' }, { status: 404 });
+      return Response.json({ error: 'Task not found' }, { status: 404 });
     }
 
     if (title !== undefined) task.title = title;
@@ -27,9 +27,9 @@ export async function PUT(request: Request, { params }: RouteParams) {
     if (subtasks !== undefined) task.subtasks = subtasks;
 
     await task.save();
-    return NextResponse.json(task);
+    return Response.json(task);
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Failed to update task' }, { status: 500 });
+    return Response.json({ error: error.message || 'Failed to update task' }, { status: 500 });
   }
 }
 
@@ -39,10 +39,10 @@ export async function DELETE(request: Request, { params }: RouteParams) {
     const { taskId } = await params;
     const deletedTask = await Task.findByIdAndDelete(taskId);
     if (!deletedTask) {
-      return NextResponse.json({ error: 'Task not found' }, { status: 404 });
+      return Response.json({ error: 'Task not found' }, { status: 404 });
     }
-    return NextResponse.json({ message: 'Task deleted successfully' });
+    return Response.json({ message: 'Task deleted successfully' });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Failed to delete task' }, { status: 500 });
+    return Response.json({ error: error.message || 'Failed to delete task' }, { status: 500 });
   }
 }

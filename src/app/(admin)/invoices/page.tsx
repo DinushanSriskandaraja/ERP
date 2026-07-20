@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Receipt, Plus, Trash2, CheckCircle2, AlertCircle, Loader2, Send, Check } from 'lucide-react';
+import { Receipt, Plus, Trash2, CheckCircle2, AlertCircle, Loader2, Send, Check, Eye } from 'lucide-react';
+import Link from 'next/link';
 
 interface InvoiceItem {
   description: string;
@@ -329,7 +330,9 @@ export default function InvoicesPage() {
                   <tr key={inv._id} className="hover:bg-muted/10 transition-colors">
                     <td className="px-6 py-4">
                       <div className="flex flex-col">
-                        <span className="font-bold text-foreground">{inv.invoiceNumber}</span>
+                        <Link href={`/invoices/${inv._id}`} className="font-bold text-foreground hover:text-primary transition-colors">
+                          {inv.invoiceNumber}
+                        </Link>
                         {inv.proposalId?.title && (
                           <span className="text-[10px] text-primary font-medium mt-0.5">
                             Prop: {inv.proposalId.title}
@@ -366,6 +369,13 @@ export default function InvoicesPage() {
                     </td>
                     <td className="px-6 py-4 text-right">
                       <div className="flex items-center justify-end gap-2">
+                        <Link
+                          href={`/invoices/${inv._id}`}
+                          className="p-2 rounded-lg border border-border text-muted-foreground hover:bg-primary/10 hover:border-primary/30 hover:text-primary transition-all"
+                          title="Preview Invoice"
+                        >
+                          <Eye size={14} />
+                        </Link>
                         <button
                           onClick={() => handleSendEmail(inv)}
                           disabled={sendingEmailId !== null}

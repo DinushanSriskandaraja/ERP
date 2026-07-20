@@ -10,7 +10,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     const { status } = body;
 
     if (!status || !['active', 'inactive'].includes(status)) {
-      return NextResponse.json({ error: 'Invalid status value' }, { status: 400 });
+      return Response.json({ error: 'Invalid status value' }, { status: 400 });
     }
 
     const updatedEmployee = await Employee.findByIdAndUpdate(
@@ -20,11 +20,11 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     );
 
     if (!updatedEmployee) {
-      return NextResponse.json({ error: 'Employee not found' }, { status: 404 });
+      return Response.json({ error: 'Employee not found' }, { status: 404 });
     }
 
-    return NextResponse.json(updatedEmployee);
+    return Response.json(updatedEmployee);
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Failed to update employee status' }, { status: 500 });
+    return Response.json({ error: error.message || 'Failed to update employee status' }, { status: 500 });
   }
 }

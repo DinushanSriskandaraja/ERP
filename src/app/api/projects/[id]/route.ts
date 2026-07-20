@@ -12,11 +12,11 @@ export async function GET(request: Request, { params }: RouteParams) {
     const { id } = await params;
     const project = await Project.findById(id).populate('clientId').populate('employees').lean();
     if (!project) {
-      return NextResponse.json({ error: 'Project not found' }, { status: 404 });
+      return Response.json({ error: 'Project not found' }, { status: 404 });
     }
-    return NextResponse.json(project);
+    return Response.json(project);
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Failed to fetch project' }, { status: 500 });
+    return Response.json({ error: error.message || 'Failed to fetch project' }, { status: 500 });
   }
 }
 
@@ -29,7 +29,7 @@ export async function PUT(request: Request, { params }: RouteParams) {
 
     const project = await Project.findById(id);
     if (!project) {
-      return NextResponse.json({ error: 'Project not found' }, { status: 404 });
+      return Response.json({ error: 'Project not found' }, { status: 404 });
     }
 
     if (name !== undefined) project.name = name;
@@ -41,8 +41,8 @@ export async function PUT(request: Request, { params }: RouteParams) {
     if (employees !== undefined) project.employees = employees;
 
     await project.save();
-    return NextResponse.json(project);
+    return Response.json(project);
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Failed to update project' }, { status: 500 });
+    return Response.json({ error: error.message || 'Failed to update project' }, { status: 500 });
   }
 }

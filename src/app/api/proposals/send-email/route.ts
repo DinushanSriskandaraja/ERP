@@ -12,7 +12,7 @@ export async function POST(request: Request) {
     const { proposalId } = body;
 
     if (!proposalId) {
-      return NextResponse.json({ error: 'Missing proposal ID' }, { status: 400 });
+      return Response.json({ error: 'Missing proposal ID' }, { status: 400 });
     }
 
     const proposal = await Proposal.findById(proposalId)
@@ -20,7 +20,7 @@ export async function POST(request: Request) {
       .populate('clientId');
 
     if (!proposal) {
-      return NextResponse.json({ error: 'Proposal not found' }, { status: 404 });
+      return Response.json({ error: 'Proposal not found' }, { status: 404 });
     }
 
     let recipientEmail = '';
@@ -37,7 +37,7 @@ export async function POST(request: Request) {
     }
 
     if (!recipientEmail) {
-      return NextResponse.json({ error: 'Recipient email address not found on Lead or Client' }, { status: 400 });
+      return Response.json({ error: 'Recipient email address not found on Lead or Client' }, { status: 400 });
     }
 
     // Format currency string
@@ -56,7 +56,7 @@ export async function POST(request: Request) {
     );
 
     if (!emailResult) {
-      return NextResponse.json({ error: 'Failed to dispatch email' }, { status: 500 });
+      return Response.json({ error: 'Failed to dispatch email' }, { status: 500 });
     }
 
     // Update status if it was 'saved'
@@ -70,8 +70,8 @@ export async function POST(request: Request) {
       await Lead.findByIdAndUpdate(proposal.leadId._id, { status: 'proposal_sent' });
     }
 
-    return NextResponse.json({ success: true, message: 'Proposal email dispatched successfully' });
+    return Response.json({ success: true, message: 'Proposal email dispatched successfully' });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Failed to send proposal email' }, { status: 500 });
+    return Response.json({ error: error.message || 'Failed to send proposal email' }, { status: 500 });
   }
 }

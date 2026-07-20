@@ -7,6 +7,8 @@ import Invoice from '@/models/Invoice';
 import CompanyProfile from '@/models/CompanyProfile';
 import { generateProposalPdf } from '@/lib/pdf';
 import { sendProposalSignedCopy } from '@/lib/mail';
+import { getNextInvoiceNumber } from '@/lib/invoiceHelper';
+
 
 type RouteParams = {
   params: Promise<{ token: string }>;
@@ -20,12 +22,12 @@ export async function GET(request: Request, { params }: RouteParams) {
 
     const proposal = await Proposal.findOne({ token }).populate('leadId').populate('clientId').lean();
     if (!proposal) {
-      return NextResponse.json({ error: 'Proposal not found' }, { status: 404 });
+      return Response.json({ error: 'Proposal not found' }, { status: 404 });
     }
 
-    return NextResponse.json(proposal);
+    return Response.json(proposal);
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Failed to fetch proposal' }, { status: 500 });
+    return Response.json({ error: error.message || 'Failed to fetch proposal' }, { status: 500 });
   }
 }
 
@@ -38,17 +40,17 @@ export async function POST(request: Request, { params }: RouteParams) {
     const { signatureName, signatureData, signatureEmail, signaturePhone } = body;
 
     if (!signatureName || !signatureData || !signatureEmail || !signaturePhone) {
-      return NextResponse.json({ error: 'Signature name, canvas drawing, contact email, and phone number are required' }, { status: 400 });
+      return Response.json({ error: 'Signature name, canvas drawing, contact email, and phone number are required' }, { status: 400 });
     }
 
     // 1. Find the proposal
     const proposal = await Proposal.findOne({ token });
     if (!proposal) {
-      return NextResponse.json({ error: 'Proposal not found' }, { status: 404 });
+      return Response.json({ error: 'Proposal not found' }, { status: 404 });
     }
 
     if (proposal.status === 'completed') {
-      return NextResponse.json({ error: 'Proposal has already been signed and approved' }, { status: 400 });
+      return Response.json({ error: 'Proposal has already been signed and approved' }, { status: 400 });
     }
 
     // 2. Find and update Lead or Client
@@ -56,12 +58,12 @@ export async function POST(request: Request, { params }: RouteParams) {
     if (proposal.clientId) {
       client = await Client.findById(proposal.clientId);
       if (!client) {
-        return NextResponse.json({ error: 'Associated Client not found' }, { status: 404 });
+        return Response.json({ error: 'Associated Client not found' }, { status: 404 });
       }
     } else if (proposal.leadId) {
       const lead = await Lead.findById(proposal.leadId);
       if (!lead) {
-        return NextResponse.json({ error: 'Associated Lead not found' }, { status: 404 });
+        return Response.json({ error: 'Associated Lead not found' }, { status: 404 });
       }
 
       // Update Lead Status
@@ -81,7 +83,7 @@ export async function POST(request: Request, { params }: RouteParams) {
         });
       }
     } else {
-      return NextResponse.json({ error: 'Proposal is not associated with a lead or client' }, { status: 400 });
+      return Response.json({ error: 'Proposal is not associated with a lead or client' }, { status: 400 });
     }
 
     // Update Proposal Status
@@ -97,11 +99,12 @@ export async function POST(request: Request, { params }: RouteParams) {
     await proposal.save();
 
     // 3. Generate PDF Copy of the signed proposal & email it to the client
+    let companyProfile = await CompanyProfile.findOne({});
+    if (!companyProfile) {
+      companyProfile = await CompanyProfile.create({});
+    }
+
     try {
-      let companyProfile = await CompanyProfile.findOne({});
-      if (!companyProfile) {
-        companyProfile = await CompanyProfile.create({});
-      }
       
       const pdfBuffer = await generateProposalPdf(proposal, companyProfile);
       
@@ -118,11 +121,21 @@ export async function POST(request: Request, { params }: RouteParams) {
 
     // 4. Issue Invoice(s) automatically
     const invoices = [];
+    let lastInvoiceNumber = companyProfile.lastInvoiceNumber || undefined;
+
+    if (!lastInvoiceNumber) {
+      const lastInvoice = await Invoice.findOne().sort({ createdAt: -1 });
+      if (lastInvoice) {
+        lastInvoiceNumber = lastInvoice.invoiceNumber;
+      }
+    }
+
     if (proposal.paymentTerms && proposal.paymentTerms.length > 0) {
       for (let i = 0; i < proposal.paymentTerms.length; i++) {
         const term = proposal.paymentTerms[i];
-        const randomInvNum = Math.floor(100000 + Math.random() * 900000);
-        const invoiceNumber = `INV-${randomInvNum}-${i + 1}`;
+        const invoiceNumber = getNextInvoiceNumber(lastInvoiceNumber);
+        lastInvoiceNumber = invoiceNumber; // Update for next iteration
+
         const dueDate = new Date();
         // Stagger due dates: 14 days + 14 days per milestone
         dueDate.setDate(dueDate.getDate() + 14 + (i * 14));
@@ -144,8 +157,9 @@ export async function POST(request: Request, { params }: RouteParams) {
         invoices.push(milestoneInvoice);
       }
     } else {
-      const randomInvNum = Math.floor(100000 + Math.random() * 900000);
-      const invoiceNumber = `INV-${randomInvNum}`;
+      const invoiceNumber = getNextInvoiceNumber(lastInvoiceNumber);
+      lastInvoiceNumber = invoiceNumber;
+      
       const dueDate = new Date();
       dueDate.setDate(dueDate.getDate() + 14); // 14-day payment term
 
@@ -162,13 +176,18 @@ export async function POST(request: Request, { params }: RouteParams) {
       invoices.push(invoice);
     }
 
-    return NextResponse.json({
+    if (companyProfile) {
+      companyProfile.lastInvoiceNumber = lastInvoiceNumber;
+      await companyProfile.save();
+    }
+
+    return Response.json({
       message: 'Proposal signed and approved successfully',
       proposal,
       client,
       invoices,
     });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Approval processing failed' }, { status: 500 });
+    return Response.json({ error: error.message || 'Approval processing failed' }, { status: 500 });
   }
 }

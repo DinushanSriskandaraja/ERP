@@ -224,3 +224,126 @@ export function generateProposalPdf(proposal: any, companyProfile: any): Promise
     }
   });
 }
+
+export function generateInvoicePdf(invoice: any, client: any, companyProfile: any = {}): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    try {
+      const doc = new PDFDocument({ margin: 50, size: 'A4' });
+      const buffers: Buffer[] = [];
+
+      doc.on('data', (chunk) => buffers.push(chunk));
+      doc.on('end', () => resolve(Buffer.concat(buffers)));
+      doc.on('error', (err) => reject(err));
+
+      const logoPath = path.join(process.cwd(), 'public', 'logo.png');
+      if (fs.existsSync(logoPath)) {
+        doc.image(logoPath, 50, 40, { width: 60 });
+      }
+
+      doc
+        .font('Helvetica-Bold')
+        .fontSize(20)
+        .fillColor('#0f172a')
+        .text(companyProfile?.companyName || 'Company Name', 120, 45)
+        .fontSize(9)
+        .fillColor('#64748b')
+        .font('Helvetica')
+        .text(companyProfile?.email || '', 120, 68);
+
+      doc
+        .font('Helvetica-Bold')
+        .fillColor('#ea580c')
+        .fontSize(28)
+        .text('INVOICE', 400, 40, { align: 'right' })
+        .fontSize(12)
+        .fillColor('#0f172a')
+        .text(`#${invoice.invoiceNumber}`, 400, 70, { align: 'right' });
+
+      doc.moveTo(50, 110).lineTo(545, 110).strokeColor('#e2e8f0').lineWidth(1).stroke();
+
+      // Billed To
+      doc
+        .fontSize(10)
+        .fillColor('#94a3b8')
+        .font('Helvetica-Bold')
+        .text('BILLED TO:', 50, 130)
+        .fillColor('#0f172a')
+        .fontSize(12)
+        .text(client.companyName || 'Company', 50, 145)
+        .fontSize(10)
+        .fillColor('#475569')
+        .font('Helvetica')
+        .text(client.contactName || '', 50, 160)
+        .text(client.address || '', 50, 175)
+        .text(client.email || '', 50, 190);
+
+      // Meta
+      doc
+        .fontSize(10)
+        .font('Helvetica-Bold')
+        .fillColor('#94a3b8')
+        .text('ISSUE DATE:', 350, 130)
+        .fillColor('#0f172a')
+        .font('Helvetica')
+        .text(new Date(invoice.issueDate).toLocaleDateString(), 350, 145)
+        .font('Helvetica-Bold')
+        .fillColor('#94a3b8')
+        .text('DUE DATE:', 450, 130)
+        .fillColor('#0f172a')
+        .font('Helvetica')
+        .text(new Date(invoice.dueDate).toLocaleDateString(), 450, 145);
+
+      if (invoice.status === 'paid') {
+         doc
+           .font('Helvetica-Bold')
+           .fillColor('#10b981')
+           .fontSize(30)
+           .text('PAID', 400, 175, { align: 'center' });
+      }
+
+      doc.moveTo(50, 220).lineTo(545, 220).strokeColor('#e2e8f0').lineWidth(1).stroke();
+
+      // Items Table Header
+      let currentY = 240;
+      doc
+        .fontSize(10)
+        .font('Helvetica-Bold')
+        .fillColor('#94a3b8')
+        .text('DESCRIPTION', 50, currentY)
+        .text('QTY', 350, currentY)
+        .text('PRICE', 420, currentY)
+        .text('TOTAL', 500, currentY);
+
+      currentY += 15;
+      doc.moveTo(50, currentY).lineTo(545, currentY).strokeColor('#e2e8f0').lineWidth(1).stroke();
+      currentY += 15;
+
+      // Items
+      doc.font('Helvetica').fillColor('#0f172a').fontSize(10);
+      invoice.items.forEach((item: any) => {
+        const itemTotal = item.quantity * item.price;
+        doc
+          .text(item.description, 50, currentY, { width: 280 })
+          .text(item.quantity.toString(), 350, currentY)
+          .text('$' + item.price.toLocaleString(), 420, currentY)
+          .text('$' + itemTotal.toLocaleString(), 500, currentY);
+        currentY += 20;
+      });
+
+      doc.moveTo(350, currentY).lineTo(545, currentY).strokeColor('#e2e8f0').lineWidth(1).stroke();
+      currentY += 15;
+
+      // Total
+      doc
+        .font('Helvetica-Bold')
+        .fontSize(12)
+        .text('TOTAL DUE:', 350, currentY)
+        .fillColor('#ea580c')
+        .text('$' + invoice.totalAmount.toLocaleString(), 460, currentY);
+
+      doc.end();
+    } catch (err) {
+      reject(err);
+    }
+  });
+}

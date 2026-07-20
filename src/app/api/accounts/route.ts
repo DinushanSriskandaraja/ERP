@@ -22,7 +22,7 @@ export async function GET() {
 
     const netProfit = totalIncome - totalExpense;
 
-    return NextResponse.json({
+    return Response.json({
       transactions,
       summary: {
         totalIncome,
@@ -31,7 +31,7 @@ export async function GET() {
       },
     });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Failed to fetch accounts' }, { status: 500 });
+    return Response.json({ error: error.message || 'Failed to fetch accounts' }, { status: 500 });
   }
 }
 
@@ -42,11 +42,11 @@ export async function POST(request: Request) {
     const { type, amount, category, description, date } = body;
 
     if (!type || !amount || !category || !description) {
-      return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
+      return Response.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
     if (!['income', 'expense'].includes(type)) {
-      return NextResponse.json({ error: 'Type must be income or expense' }, { status: 400 });
+      return Response.json({ error: 'Type must be income or expense' }, { status: 400 });
     }
 
     const txDate = date ? new Date(date) : new Date();
@@ -59,8 +59,8 @@ export async function POST(request: Request) {
       date: txDate,
     });
 
-    return NextResponse.json(newTransaction, { status: 201 });
+    return Response.json(newTransaction, { status: 201 });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Failed to log transaction' }, { status: 500 });
+    return Response.json({ error: error.message || 'Failed to log transaction' }, { status: 500 });
   }
 }

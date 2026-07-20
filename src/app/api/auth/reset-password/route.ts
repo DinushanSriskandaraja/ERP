@@ -10,11 +10,11 @@ export async function POST(request: Request) {
     const { token, password } = body;
 
     if (!token || !password) {
-      return NextResponse.json({ error: 'Missing reset token or new password' }, { status: 400 });
+      return Response.json({ error: 'Missing reset token or new password' }, { status: 400 });
     }
 
     if (password.length < 6) {
-      return NextResponse.json({ error: 'Password must be at least 6 characters long' }, { status: 400 });
+      return Response.json({ error: 'Password must be at least 6 characters long' }, { status: 400 });
     }
 
     // Find employee with valid, non-expired token
@@ -24,7 +24,7 @@ export async function POST(request: Request) {
     });
 
     if (!employee) {
-      return NextResponse.json({ error: 'Password reset link is invalid or has expired' }, { status: 400 });
+      return Response.json({ error: 'Password reset link is invalid or has expired' }, { status: 400 });
     }
 
     // Hash and update password
@@ -36,11 +36,11 @@ export async function POST(request: Request) {
     
     await employee.save();
 
-    return NextResponse.json({
+    return Response.json({
       success: true,
       message: 'Your password has been reset successfully. You can now log in.',
     });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Reset password failed' }, { status: 500 });
+    return Response.json({ error: error.message || 'Reset password failed' }, { status: 500 });
   }
 }

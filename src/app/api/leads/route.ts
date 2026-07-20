@@ -6,9 +6,9 @@ export async function GET() {
   try {
     await connectToDatabase();
     const leads = await Lead.find({}).sort({ createdAt: -1 }).lean();
-    return NextResponse.json(leads);
+    return Response.json(leads);
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Failed to fetch leads' }, { status: 500 });
+    return Response.json({ error: error.message || 'Failed to fetch leads' }, { status: 500 });
   }
 }
 
@@ -19,7 +19,7 @@ export async function POST(request: Request) {
     
     const { name, company, email, phone, notes } = body;
     if (!name || !company || !email || !phone) {
-      return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
+      return Response.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
     const newLead = await Lead.create({
@@ -32,8 +32,8 @@ export async function POST(request: Request) {
       followups: [],
     });
 
-    return NextResponse.json(newLead, { status: 201 });
+    return Response.json(newLead, { status: 201 });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Failed to create lead' }, { status: 500 });
+    return Response.json({ error: error.message || 'Failed to create lead' }, { status: 500 });
   }
 }

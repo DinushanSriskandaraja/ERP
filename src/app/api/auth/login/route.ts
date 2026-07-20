@@ -1,4 +1,3 @@
-import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/db';
 import Employee from '@/models/Employee';
 import { comparePassword } from '@/lib/crypto';
@@ -11,16 +10,16 @@ export async function POST(request: Request) {
     const { email, password } = body;
 
     if (!email || !password) {
-      return NextResponse.json({ error: 'Please enter both email and password' }, { status: 400 });
+      return Response.json({ error: 'Please enter both email and password' }, { status: 400 });
     }
 
     const employee = await Employee.findOne({ email: email.toLowerCase() });
     if (!employee) {
-      return NextResponse.json({ error: 'Invalid email or password' }, { status: 401 });
+      return Response.json({ error: 'Invalid email or password' }, { status: 401 });
     }
 
     if (employee.status !== 'active') {
-      return NextResponse.json({ error: 'This account has been deactivated' }, { status: 403 });
+      return Response.json({ error: 'This account has been deactivated' }, { status: 403 });
     }
 
     // Verify password
@@ -28,7 +27,7 @@ export async function POST(request: Request) {
     const isMatch = employee.password ? comparePassword(password, employee.password) : false;
     
     if (!isMatch) {
-      return NextResponse.json({ error: 'Invalid email or password' }, { status: 401 });
+      return Response.json({ error: 'Invalid email or password' }, { status: 401 });
     }
 
     // Create session payload - valid for 24 hours
@@ -42,7 +41,7 @@ export async function POST(request: Request) {
       exp: expiresAt,
     });
 
-    const response = NextResponse.json({
+    const response = Response.json({
       success: true,
       user: {
         name: employee.name,
@@ -52,16 +51,12 @@ export async function POST(request: Request) {
     });
 
     // Set auth cookie
-    response.cookies.set('auth-token', sessionToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      path: '/',
-      expires: new Date(expiresAt),
-    });
+    // Wait, Response doesn't have .cookies.set
+    // I will append it as a header
+    response.headers.set('Set-Cookie', `auth-token=${sessionToken}; HttpOnly; ${process.env.NODE_ENV === 'production' ? 'Secure;' : ''} SameSite=Lax; Path=/; Expires=${new Date(expiresAt).toUTCString()}`);
 
     return response;
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Login failed' }, { status: 500 });
+    return Response.json({ error: error.message || 'Login failed' }, { status: 500 });
   }
 }

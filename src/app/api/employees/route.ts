@@ -8,9 +8,9 @@ export async function GET() {
   try {
     await connectToDatabase();
     const employees = await Employee.find({}).sort({ name: 1 }).lean();
-    return NextResponse.json(employees);
+    return Response.json(employees);
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Failed to fetch employees' }, { status: 500 });
+    return Response.json({ error: error.message || 'Failed to fetch employees' }, { status: 500 });
   }
 }
 
@@ -21,7 +21,7 @@ export async function POST(request: Request) {
     const { name, email, role, status, permissions } = body;
 
     if (!name || !email || !role) {
-      return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
+      return Response.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
     // Generate a temporary password (10 characters, alphanumeric)
@@ -40,12 +40,12 @@ export async function POST(request: Request) {
     // Send credentials via email (or logs fallback)
     await sendEmployeeWelcomeEmail(email, name, tempPass);
 
-    return NextResponse.json(newEmployee, { status: 201 });
+    return Response.json(newEmployee, { status: 201 });
   } catch (error: any) {
     // Handle email duplicate key error
     if (error.code === 11000) {
-      return NextResponse.json({ error: 'Employee with this email already exists' }, { status: 400 });
+      return Response.json({ error: 'Employee with this email already exists' }, { status: 400 });
     }
-    return NextResponse.json({ error: error.message || 'Failed to create employee' }, { status: 500 });
+    return Response.json({ error: error.message || 'Failed to create employee' }, { status: 500 });
   }
 }

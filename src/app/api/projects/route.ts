@@ -10,9 +10,9 @@ export async function GET() {
       .populate('employees')
       .sort({ createdAt: -1 })
       .lean();
-    return NextResponse.json(projects);
+    return Response.json(projects);
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Failed to fetch projects' }, { status: 500 });
+    return Response.json({ error: error.message || 'Failed to fetch projects' }, { status: 500 });
   }
 }
 
@@ -23,7 +23,7 @@ export async function POST(request: Request) {
     const { name, clientId, proposalId, description, startDate, endDate, status, employees } = body;
 
     if (!name || !clientId || !startDate || !endDate) {
-      return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
+      return Response.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
     const newProject = await Project.create({
@@ -72,8 +72,8 @@ export async function POST(request: Request) {
       }
     }
 
-    return NextResponse.json(newProject, { status: 201 });
+    return Response.json(newProject, { status: 201 });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Failed to create project' }, { status: 500 });
+    return Response.json({ error: error.message || 'Failed to create project' }, { status: 500 });
   }
 }

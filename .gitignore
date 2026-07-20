@@ -39,3 +39,8 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# windows installer
+/dist/*
+!/dist/Tribetek ERP Setup 0.1.0.exe
+!/dist/Tribetek ERP 0.1.0.exe

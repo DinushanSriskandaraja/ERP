@@ -8,9 +8,9 @@ export async function GET() {
   try {
     await connectToDatabase();
     const proposals = await Proposal.find({}).populate('leadId').populate('clientId').sort({ createdAt: -1 }).lean();
-    return NextResponse.json(proposals);
+    return Response.json(proposals);
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Failed to fetch proposals' }, { status: 500 });
+    return Response.json({ error: error.message || 'Failed to fetch proposals' }, { status: 500 });
   }
 }
 
@@ -21,7 +21,7 @@ export async function POST(request: Request) {
     const { leadId, clientId, title, details, items, totalAmount, techStack, timeline, scopeOfWork, paymentTerms, currency } = body;
 
     if ((!leadId && !clientId) || !title || !items || items.length === 0) {
-      return NextResponse.json({ error: 'Missing required proposal fields' }, { status: 400 });
+      return Response.json({ error: 'Missing required proposal fields' }, { status: 400 });
     }
 
     // Generate unique token for sharing
@@ -49,8 +49,8 @@ export async function POST(request: Request) {
       await Lead.findByIdAndUpdate(leadId, { status: 'proposal_sent' });
     }
 
-    return NextResponse.json(newProposal, { status: 201 });
+    return Response.json(newProposal, { status: 201 });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Failed to create proposal' }, { status: 500 });
+    return Response.json({ error: error.message || 'Failed to create proposal' }, { status: 500 });
   }
 }

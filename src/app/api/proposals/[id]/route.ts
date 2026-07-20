@@ -26,11 +26,11 @@ export async function PUT(request: Request, { params }: RouteParams) {
 
     const proposal = await Proposal.findById(id);
     if (!proposal) {
-      return NextResponse.json({ error: 'Proposal not found' }, { status: 404 });
+      return Response.json({ error: 'Proposal not found' }, { status: 404 });
     }
 
     if (proposal.status === 'completed') {
-      return NextResponse.json(
+      return Response.json(
         { error: 'This proposal has already been completed/signed and cannot be edited.' },
         { status: 400 }
       );
@@ -73,7 +73,7 @@ export async function PUT(request: Request, { params }: RouteParams) {
         paymentTerms: paymentTerms !== undefined ? paymentTerms : proposal.paymentTerms,
       });
 
-      return NextResponse.json(versionedProposal, { status: 201 });
+      return Response.json(versionedProposal, { status: 201 });
     } else {
       // Overwrite/update the current proposal
       if (leadId !== undefined) proposal.leadId = leadId || undefined;
@@ -89,10 +89,10 @@ export async function PUT(request: Request, { params }: RouteParams) {
       if (paymentTerms !== undefined) proposal.paymentTerms = paymentTerms;
 
       await proposal.save();
-      return NextResponse.json(proposal);
+      return Response.json(proposal);
     }
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Failed to update proposal' }, { status: 500 });
+    return Response.json({ error: error.message || 'Failed to update proposal' }, { status: 500 });
   }
 }
 
@@ -104,19 +104,19 @@ export async function DELETE(request: Request, { params }: RouteParams) {
 
     const proposal = await Proposal.findById(id);
     if (!proposal) {
-      return NextResponse.json({ error: 'Proposal not found' }, { status: 404 });
+      return Response.json({ error: 'Proposal not found' }, { status: 404 });
     }
 
     if (proposal.status === 'completed') {
-      return NextResponse.json(
+      return Response.json(
         { error: 'This proposal has already been completed/signed and cannot be deleted.' },
         { status: 400 }
       );
     }
 
     await Proposal.findByIdAndDelete(id);
-    return NextResponse.json({ message: 'Proposal deleted successfully' });
+    return Response.json({ message: 'Proposal deleted successfully' });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Failed to delete proposal' }, { status: 500 });
+    return Response.json({ error: error.message || 'Failed to delete proposal' }, { status: 500 });
   }
 }

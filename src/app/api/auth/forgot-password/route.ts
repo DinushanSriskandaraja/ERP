@@ -11,14 +11,14 @@ export async function POST(request: Request) {
     const { email } = body;
 
     if (!email) {
-      return NextResponse.json({ error: 'Please provide an email address' }, { status: 400 });
+      return Response.json({ error: 'Please provide an email address' }, { status: 400 });
     }
 
     const employee = await Employee.findOne({ email: email.toLowerCase() });
     
     // Privacy safeguard: do not explicitly expose whether email exists or not
     if (!employee) {
-      return NextResponse.json({
+      return Response.json({
         success: true,
         message: 'If an active account is registered with this email, a reset link will be sent shortly.',
       });
@@ -35,11 +35,11 @@ export async function POST(request: Request) {
     // Dispatch email
     await sendPasswordResetEmail(employee.email, employee.name, resetToken);
 
-    return NextResponse.json({
+    return Response.json({
       success: true,
       message: 'If an active account is registered with this email, a reset link will be sent shortly.',
     });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Forgot password request failed' }, { status: 500 });
+    return Response.json({ error: error.message || 'Forgot password request failed' }, { status: 500 });
   }
 }

@@ -5,6 +5,11 @@ export interface IFollowUp {
   note: string;
 }
 
+export interface ILink {
+  name: string;
+  url: string;
+}
+
 export interface ILead extends Document {
   name: string;
   company: string;
@@ -13,12 +18,18 @@ export interface ILead extends Document {
   status: 'new' | 'contacted' | 'proposal_sent' | 'converted' | 'lost';
   notes: string;
   followups: IFollowUp[];
+  links: ILink[];
   createdAt: Date;
 }
 
 const FollowUpSchema = new Schema<IFollowUp>({
   date: { type: Date, default: Date.now },
   note: { type: String, required: true },
+});
+
+const LinkSchema = new Schema<ILink>({
+  name: { type: String, required: true },
+  url: { type: String, required: true },
 });
 
 const LeadSchema = new Schema<ILead>({
@@ -33,9 +44,17 @@ const LeadSchema = new Schema<ILead>({
   },
   notes: { type: String, default: '' },
   followups: [FollowUpSchema],
+  links: [LinkSchema],
   createdAt: { type: Date, default: Date.now },
 });
 
-const Lead: Model<ILead> = mongoose.models.Lead || mongoose.model<ILead>('Lead', LeadSchema);
+if (mongoose.connection && mongoose.connection.models['Lead']) {
+  delete mongoose.connection.models['Lead'];
+}
+if (mongoose.models && mongoose.models.Lead) {
+  delete mongoose.models.Lead;
+}
+
+const Lead: Model<ILead> = mongoose.model<ILead>('Lead', LeadSchema);
 
 export default Lead;

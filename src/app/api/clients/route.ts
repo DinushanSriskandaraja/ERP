@@ -8,9 +8,9 @@ export async function GET() {
     await connectToDatabase();
     // Populate the origin lead details for CRM auditability
     const clients = await Client.find({}).populate('leadId').sort({ createdAt: -1 }).lean();
-    return NextResponse.json(clients);
+    return Response.json(clients);
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Failed to fetch clients' }, { status: 500 });
+    return Response.json({ error: error.message || 'Failed to fetch clients' }, { status: 500 });
   }
 }
 
@@ -21,7 +21,7 @@ export async function POST(request: Request) {
     const { companyName, contactName, email, phone, address, leadId } = body;
 
     if (!companyName || !contactName || !email || !phone) {
-      return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
+      return Response.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
     const newClient = await Client.create({
@@ -37,8 +37,8 @@ export async function POST(request: Request) {
       await Lead.findByIdAndUpdate(leadId, { status: 'converted' });
     }
 
-    return NextResponse.json(newClient, { status: 201 });
+    return Response.json(newClient, { status: 201 });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Failed to create client' }, { status: 500 });
+    return Response.json({ error: error.message || 'Failed to create client' }, { status: 500 });
   }
 }

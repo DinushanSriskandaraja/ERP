@@ -91,11 +91,9 @@ function getOrangeTemplateLayout(title: string, bodyContent: string, buttonText?
           <table border="0" cellpadding="0" cellspacing="0" width="600" style="background-color: #ffffff; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05); border: 1px border #e2e8f0;">
             <!-- Header Section -->
             <tr>
-              <td align="center" style="background: linear-gradient(135deg, #ea580c 0%, #f97316 100%); padding: 30px; text-align: center;">
-                <div style="font-size: 28px; font-weight: 800; color: #ffffff; letter-spacing: -0.5px;">
-                  Tribetek<span style="font-weight: 300;">ERP</span>
-                </div>
-                <div style="font-size: 10px; color: #ffedd5; text-transform: uppercase; letter-spacing: 2px; margin-top: 4px; font-weight: 600;">
+              <td align="center" style="background-color: #ffffff; padding: 30px; text-align: center; border-bottom: 1px solid #e2e8f0;">
+                <img src="${BASE_URL}/logo.png" alt="Tribetek ERP" height="60" style="display: block; margin: 0 auto;" />
+                <div style="font-size: 10px; color: #94a3b8; text-transform: uppercase; letter-spacing: 2px; margin-top: 10px; font-weight: 600;">
                   Enterprise Suite
                 </div>
               </td>
@@ -163,7 +161,7 @@ export async function sendProposalEmail(to: string, clientName: string, proposal
 /**
  * 2. Send Invoice Details
  */
-export async function sendInvoiceEmail(to: string, clientName: string, invoiceNumber: string, amount: string, items: any[], dueDate: string) {
+export async function sendInvoiceEmail(to: string, clientName: string, invoiceNumber: string, amount: string, items: any[], dueDate: string, pdfBuffer?: Buffer, companyName: string = 'Our Company') {
   const subject = `Billing Invoice Issued: ${invoiceNumber}`;
   const itemsRows = items.map(item => `
     <tr>
@@ -204,7 +202,32 @@ export async function sendInvoiceEmail(to: string, clientName: string, invoiceNu
   );
 
   const textItems = items.map(i => `- ${i.description} (x${i.quantity}): $${i.price.toLocaleString()}`).join('\n');
-  const text = `Dear ${clientName},\n\nAn invoice ${invoiceNumber} has been issued with a total of ${amount}.\n\nItems:\n${textItems}\n\nDue Date: ${new Date(dueDate).toLocaleDateString()}\n\nBest regards,\nTribetek ERP`;
+  const text = `Dear ${clientName},\n\nAn invoice ${invoiceNumber} has been issued with a total of ${amount}.\n\nItems:\n${textItems}\n\nDue Date: ${new Date(dueDate).toLocaleDateString()}\n\nBest regards,\n${companyName}`;
+
+  if (transporter && pdfBuffer) {
+    try {
+      await transporter.sendMail({
+        from: `"${companyName}" <${MAIL_USER}>`,
+        to,
+        subject,
+        text,
+        html,
+        attachments: [
+          {
+            filename: `Invoice_${invoiceNumber}.pdf`,
+            content: pdfBuffer,
+            contentType: 'application/pdf'
+          }
+        ]
+      });
+      console.log(`[Email Sent Success] Invoice PDF Attached: "${subject}" to ${to}`);
+      return true;
+    } catch (err) {
+      console.error(`[Email Send Error] Failed to send PDF copy via SMTP:`, err);
+      logFallback(to, subject, text + `\n[PDF Attachment Included]`);
+      return false;
+    }
+  }
 
   return sendEmail({ to, subject, html, text });
 }

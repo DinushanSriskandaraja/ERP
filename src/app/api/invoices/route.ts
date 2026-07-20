@@ -2,6 +2,9 @@ import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/db';
 import Invoice from '@/models/Invoice';
 import Client from '@/models/Client';
+import CompanyProfile from '@/models/CompanyProfile';
+import { getNextInvoiceNumber } from '@/lib/invoiceHelper';
+
 
 export async function GET() {
   try {
@@ -12,9 +15,9 @@ export async function GET() {
       .populate('proposalId')
       .sort({ createdAt: -1 })
       .lean();
-    return NextResponse.json(invoices);
+    return Response.json(invoices);
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Failed to fetch invoices' }, { status: 500 });
+    return Response.json({ error: error.message || 'Failed to fetch invoices' }, { status: 500 });
   }
 }
 
@@ -25,11 +28,21 @@ export async function POST(request: Request) {
     const { clientId, proposalId, dueDate, items, totalAmount } = body;
 
     if (!clientId || !dueDate || !items || items.length === 0) {
-      return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
+      return Response.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
-    const randomInvNum = Math.floor(100000 + Math.random() * 900000);
-    const invoiceNumber = `INV-${randomInvNum}`;
+    const profile = await CompanyProfile.findOne({});
+    let lastInvoiceNumber = profile?.lastInvoiceNumber || undefined;
+
+    // If there is no lastInvoiceNumber in profile, check if there are any invoices in DB
+    if (!lastInvoiceNumber) {
+      const lastInvoice = await Invoice.findOne().sort({ createdAt: -1 });
+      if (lastInvoice) {
+        lastInvoiceNumber = lastInvoice.invoiceNumber;
+      }
+    }
+
+    const invoiceNumber = getNextInvoiceNumber(lastInvoiceNumber);
 
     const newInvoice = await Invoice.create({
       invoiceNumber,
@@ -42,8 +55,13 @@ export async function POST(request: Request) {
       status: 'unpaid',
     });
 
-    return NextResponse.json(newInvoice, { status: 201 });
+    if (profile) {
+      profile.lastInvoiceNumber = invoiceNumber;
+      await profile.save();
+    }
+
+    return Response.json(newInvoice, { status: 201 });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Failed to create invoice' }, { status: 500 });
+    return Response.json({ error: error.message || 'Failed to create invoice' }, { status: 500 });
   }
 }

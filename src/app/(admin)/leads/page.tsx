@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Target, Plus, Phone, Mail, Building2, Calendar, ClipboardList, Send, Loader2 } from 'lucide-react';
+import { Target, Plus, Phone, Mail, Building2, Calendar, Loader2 } from 'lucide-react';
+import Link from 'next/link';
 
 interface FollowUp {
   _id?: string;
@@ -25,7 +26,6 @@ export default function LeadsPage() {
   const [leads, setLeads] = useState<Lead[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<string>('all');
-  const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
   
   // Form states
   const [showAddModal, setShowAddModal] = useState(false);
@@ -36,10 +36,6 @@ export default function LeadsPage() {
   const [notes, setNotes] = useState('');
   const [formSubmitting, setFormSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
-
-  // Followup state
-  const [followupNote, setFollowupNote] = useState('');
-  const [submittingFollowup, setSubmittingFollowup] = useState(false);
 
   useEffect(() => {
     fetchLeads();
@@ -52,13 +48,6 @@ export default function LeadsPage() {
       
       if (res.ok && Array.isArray(data)) {
         setLeads(data);
-        if (data.length > 0 && !selectedLead) {
-          setSelectedLead(data[0]);
-        } else if (selectedLead) {
-          // Refresh selected lead data
-          const updated = data.find((l: Lead) => l._id === selectedLead._id);
-          if (updated) setSelectedLead(updated);
-        }
       } else {
         setErrorMsg(data.error || 'Failed to load leads');
         setLeads([]);
@@ -100,32 +89,6 @@ export default function LeadsPage() {
       setErrorMsg(err.message);
     } finally {
       setFormSubmitting(false);
-    }
-  };
-
-  const handleLogFollowup = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedLead || !followupNote.trim()) return;
-
-    setSubmittingFollowup(true);
-    try {
-      const res = await fetch(`/api/leads/${selectedLead._id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ followupNote }),
-      });
-
-      const updatedLead = await res.json();
-      if (!res.ok) {
-        throw new Error(updatedLead.error || 'Failed to log followup');
-      }
-
-      setFollowupNote('');
-      await fetchLeads();
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setSubmittingFollowup(false);
     }
   };
 
@@ -182,30 +145,21 @@ export default function LeadsPage() {
         ))}
       </div>
 
-      {/* Main CRM Grid split */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Leads Directory (Left Column) */}
-        <div className="lg:col-span-2 space-y-4">
-          {loading ? (
-            <div className="flex justify-center items-center py-20">
-              <Loader2 className="animate-spin text-primary" size={28} />
-            </div>
-          ) : filteredLeads.length === 0 ? (
-            <div className="bg-card border border-border rounded-2xl p-12 text-center text-muted-foreground">
-              No leads match this filter status.
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {filteredLeads.map((lead) => (
-                <div
-                  key={lead._id}
-                  onClick={() => setSelectedLead(lead)}
-                  className={`bg-card border p-5 rounded-2xl cursor-pointer transition-all hover:-translate-y-0.5 hover:shadow-md flex flex-col justify-between ${
-                    selectedLead?._id === lead._id
-                      ? 'border-primary shadow-sm shadow-primary/10 ring-2 ring-primary/20'
-                      : 'border-border'
-                  }`}
-                >
+      {/* Main CRM Grid */}
+      <div className="space-y-4">
+        {loading ? (
+          <div className="flex justify-center items-center py-20">
+            <Loader2 className="animate-spin text-primary" size={28} />
+          </div>
+        ) : filteredLeads.length === 0 ? (
+          <div className="bg-card border border-border rounded-2xl p-12 text-center text-muted-foreground">
+            No leads match this filter status.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {filteredLeads.map((lead) => (
+              <Link href={`/leads/${lead._id}`} key={lead._id}>
+                <div className="bg-card border border-border p-5 rounded-2xl cursor-pointer transition-all hover:-translate-y-0.5 hover:shadow-md flex flex-col justify-between h-full">
                   <div>
                     <div className="flex justify-between items-start gap-2">
                       <span className="font-bold text-foreground hover:text-primary transition-colors text-base">
@@ -242,88 +196,18 @@ export default function LeadsPage() {
                       <Phone size={13} className="text-primary shrink-0" />
                       <span>{lead.phone}</span>
                     </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Lead Timeline & Details Panel (Right Column) */}
-        <div className="bg-card border border-border rounded-2xl p-6 h-fit space-y-6">
-          {selectedLead ? (
-            <>
-              <div>
-                <h2 className="font-extrabold text-lg text-foreground truncate">{selectedLead.name}</h2>
-                <p className="text-xs text-muted-foreground mt-0.5">{selectedLead.company}</p>
-                {selectedLead.notes && (
-                  <div className="mt-3 bg-secondary/40 border border-border/60 p-3 rounded-xl text-xs text-muted-foreground leading-relaxed italic">
-                    &quot;{selectedLead.notes}&quot;
-                  </div>
-                )}
-              </div>
-
-              {/* Followups timeline */}
-              <div className="space-y-4">
-                <div className="flex items-center gap-1.5 border-b border-border pb-2">
-                  <ClipboardList size={16} className="text-primary" />
-                  <h3 className="font-bold text-sm text-foreground">Follow-up Log Timeline</h3>
-                </div>
-
-                <div className="max-h-60 overflow-y-auto pr-1 space-y-4">
-                  {selectedLead.followups.length === 0 ? (
-                    <p className="text-xs text-muted-foreground py-4 text-center">
-                      No follow-ups recorded yet. Log your first conversation below!
-                    </p>
-                  ) : (
-                    <div className="relative border-l-2 border-border pl-4 space-y-5 ml-2">
-                      {selectedLead.followups.map((followup, idx) => (
-                        <div key={followup._id || idx} className="relative">
-                          {/* Circle marker */}
-                          <div className="absolute -left-[23px] top-1.5 h-2.5 w-2.5 rounded-full bg-primary border-2 border-card" />
-                          <div className="text-[10px] text-muted-foreground flex items-center gap-1">
-                            <Calendar size={10} />
-                            {new Date(followup.date).toLocaleString()}
-                          </div>
-                          <p className="text-xs text-foreground mt-1 leading-relaxed bg-muted/30 p-2.5 rounded-lg border border-border/40">
-                            {followup.note}
-                          </p>
-                        </div>
-                      ))}
+                    <div className="pt-2 flex justify-between items-center text-[10px] text-muted-foreground">
+                      <div className="flex items-center gap-1">
+                        <Calendar size={11} />
+                        <span>Created: {new Date(lead.createdAt).toLocaleDateString()}</span>
+                      </div>
                     </div>
-                  )}
+                  </div>
                 </div>
-              </div>
-
-              {/* Log new followup form */}
-              <form onSubmit={handleLogFollowup} className="border-t border-border pt-4 space-y-3">
-                <textarea
-                  value={followupNote}
-                  onChange={(e) => setFollowupNote(e.target.value)}
-                  placeholder="Type details of your call/email followup..."
-                  className="w-full text-xs p-3 rounded-xl border border-border bg-transparent focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary resize-none h-20"
-                  required
-                />
-                <button
-                  type="submit"
-                  disabled={submittingFollowup || !followupNote.trim()}
-                  className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-primary text-primary-foreground font-semibold text-xs disabled:opacity-50 transition-opacity hover:opacity-90"
-                >
-                  {submittingFollowup ? (
-                    <Loader2 size={12} className="animate-spin" />
-                  ) : (
-                    <Send size={12} />
-                  )}
-                  <span>Log Followup</span>
-                </button>
-              </form>
-            </>
-          ) : (
-            <div className="text-center py-20 text-muted-foreground text-xs">
-              Select a lead to view timeline log and record follow-ups.
-            </div>
-          )}
-        </div>
+              </Link>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Add Lead Slide-Over/Modal Overlay */}

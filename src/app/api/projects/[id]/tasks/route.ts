@@ -11,9 +11,9 @@ export async function GET(request: Request, { params }: RouteParams) {
     await connectToDatabase();
     const { id } = await params;
     const tasks = await Task.find({ projectId: id }).populate('assigneeId').sort({ createdAt: 1 }).lean();
-    return NextResponse.json(tasks);
+    return Response.json(tasks);
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Failed to fetch tasks' }, { status: 500 });
+    return Response.json({ error: error.message || 'Failed to fetch tasks' }, { status: 500 });
   }
 }
 
@@ -25,7 +25,7 @@ export async function POST(request: Request, { params }: RouteParams) {
     const { title, description, assigneeId, dueDate, subtasks } = body;
 
     if (!title) {
-      return NextResponse.json({ error: 'Title is required' }, { status: 400 });
+      return Response.json({ error: 'Title is required' }, { status: 400 });
     }
 
     const newTask = await Task.create({
@@ -38,8 +38,8 @@ export async function POST(request: Request, { params }: RouteParams) {
       subtasks: subtasks || [],
     });
 
-    return NextResponse.json(newTask, { status: 201 });
+    return Response.json(newTask, { status: 201 });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Failed to create task' }, { status: 500 });
+    return Response.json({ error: error.message || 'Failed to create task' }, { status: 500 });
   }
 }
