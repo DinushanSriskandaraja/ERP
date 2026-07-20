@@ -27,9 +27,6 @@ const EmployeeSchema = new Schema<IEmployee>({
   createdAt: { type: Date, default: Date.now },
 });
 
-if (mongoose.models.Employee) {
-  delete mongoose.models.Employee;
-}
-const Employee: Model<IEmployee> = mongoose.model<IEmployee>('Employee', EmployeeSchema);
+const Employee: Model<IEmployee> = mongoose.models.Employee || mongoose.model<IEmployee>('Employee', EmployeeSchema);
 
 export default Employee;

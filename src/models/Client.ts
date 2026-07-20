@@ -32,13 +32,6 @@ const ClientSchema = new Schema<IClient>({
   createdAt: { type: Date, default: Date.now },
 });
 
-if (mongoose.connection && mongoose.connection.models['Client']) {
-  delete mongoose.connection.models['Client'];
-}
-if (mongoose.models && mongoose.models.Client) {
-  delete mongoose.models.Client;
-}
-
-const Client: Model<IClient> = mongoose.model<IClient>('Client', ClientSchema);
+const Client: Model<IClient> = mongoose.models.Client || mongoose.model<IClient>('Client', ClientSchema);
 
 export default Client;

@@ -10,19 +10,19 @@ export async function GET() {
     const token = cookieStore.get('auth-token')?.value;
 
     if (!token) {
-      return Response.json({ error: 'No active session' }, { status: 401 });
+      return NextResponse.json({ error: 'No active session' }, { status: 401 });
     }
 
     const session = await verifySession(token);
     if (!session) {
-      return Response.json({ error: 'Session expired or invalid' }, { status: 401 });
+      return NextResponse.json({ error: 'Session expired or invalid' }, { status: 401 });
     }
 
     // Verify active status in database
     await connectToDatabase();
     const employee = await Employee.findById(session.userId).lean();
     if (!employee || employee.status !== 'active') {
-      const response = Response.json({ error: 'Account has been deactivated' }, { status: 401 });
+      const response = NextResponse.json({ error: 'Account has been deactivated' }, { status: 401 });
       // Delete session cookie
       response.cookies.set('auth-token', '', {
         httpOnly: true,
@@ -44,7 +44,7 @@ export async function GET() {
           .slice(0, 2)
       : 'U';
 
-    return Response.json({
+    return NextResponse.json({
       user: {
         id: employee._id.toString(),
         name: employee.name,
@@ -55,6 +55,6 @@ export async function GET() {
       },
     });
   } catch (error: any) {
-    return Response.json({ error: error.message || 'Failed to fetch session' }, { status: 500 });
+    return NextResponse.json({ error: error.message || 'Failed to fetch session' }, { status: 500 });
   }
 }

@@ -48,13 +48,6 @@ const LeadSchema = new Schema<ILead>({
   createdAt: { type: Date, default: Date.now },
 });
 
-if (mongoose.connection && mongoose.connection.models['Lead']) {
-  delete mongoose.connection.models['Lead'];
-}
-if (mongoose.models && mongoose.models.Lead) {
-  delete mongoose.models.Lead;
-}
-
-const Lead: Model<ILead> = mongoose.model<ILead>('Lead', LeadSchema);
+const Lead: Model<ILead> = mongoose.models.Lead || mongoose.model<ILead>('Lead', LeadSchema);
 
 export default Lead;

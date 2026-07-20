@@ -28,10 +28,6 @@ const ProjectSchema = new Schema<IProject>({
   createdAt: { type: Date, default: Date.now },
 });
 
-if (mongoose.models.Project) {
-  delete mongoose.models.Project;
-}
-
-const Project: Model<IProject> = mongoose.model<IProject>('Project', ProjectSchema);
+const Project: Model<IProject> = mongoose.models.Project || mongoose.model<IProject>('Project', ProjectSchema);
 
 export default Project;

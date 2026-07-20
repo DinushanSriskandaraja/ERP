@@ -47,6 +47,7 @@ interface Proposal {
   totalAmount: number;
   status: string;
   paymentTerms?: ProposalMilestone[];
+  currency?: string;
 }
 
 interface Client {

@@ -32,6 +32,7 @@ interface Invoice {
   paymentDate?: string;
   createdAt: string;
   companyProfile?: any;
+  currency?: string;
 }
 
 export default function InvoicePreviewPage() {

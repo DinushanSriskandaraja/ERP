@@ -80,9 +80,6 @@ const ProposalSchema = new Schema<IProposal>({
   createdAt: { type: Date, default: Date.now },
 });
 
-if (mongoose.models.Proposal) {
-  delete mongoose.models.Proposal;
-}
-const Proposal: Model<IProposal> = mongoose.model<IProposal>('Proposal', ProposalSchema);
+const Proposal: Model<IProposal> = mongoose.models.Proposal || mongoose.model<IProposal>('Proposal', ProposalSchema);
 
 export default Proposal;

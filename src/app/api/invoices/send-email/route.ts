@@ -13,17 +13,17 @@ export async function POST(request: Request) {
     const { invoiceId } = body;
 
     if (!invoiceId) {
-      return Response.json({ error: 'Missing invoice ID' }, { status: 400 });
+      return NextResponse.json({ error: 'Missing invoice ID' }, { status: 400 });
     }
 
     const invoice = await Invoice.findById(invoiceId).populate('clientId');
     if (!invoice) {
-      return Response.json({ error: 'Invoice not found' }, { status: 404 });
+      return NextResponse.json({ error: 'Invoice not found' }, { status: 404 });
     }
 
     const client = invoice.clientId as any;
     if (!client || !client.email) {
-      return Response.json({ error: 'Client email address not found' }, { status: 400 });
+      return NextResponse.json({ error: 'Client email address not found' }, { status: 400 });
     }
 
     const formattedAmount = new Intl.NumberFormat('en-US', {
@@ -33,8 +33,9 @@ export async function POST(request: Request) {
 
     // Generate PDF
     let pdfBuffer: Buffer | undefined;
+    let companyProfile: any = null;
     try {
-      const companyProfile = await CompanyProfile.findOne({});
+      companyProfile = await CompanyProfile.findOne({});
       pdfBuffer = await generateInvoicePdf(invoice, client, companyProfile);
     } catch (pdfErr) {
       console.error('Failed to generate PDF for invoice email:', pdfErr);
@@ -53,11 +54,11 @@ export async function POST(request: Request) {
     );
 
     if (!success) {
-      return Response.json({ error: 'Failed to send email via transporter' }, { status: 500 });
+      return NextResponse.json({ error: 'Failed to send email via transporter' }, { status: 500 });
     }
 
-    return Response.json({ success: true, message: 'Invoice email sent successfully' });
+    return NextResponse.json({ success: true, message: 'Invoice email sent successfully' });
   } catch (error: any) {
-    return Response.json({ error: error.message || 'Failed to send invoice email' }, { status: 500 });
+    return NextResponse.json({ error: error.message || 'Failed to send invoice email' }, { status: 500 });
   }
 }
