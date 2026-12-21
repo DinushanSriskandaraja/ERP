@@ -1,27 +1,39 @@
-import { NextRequest, NextResponse } from 'next/server';
-import Proposal from '@/models/Proposal';
-import Lead from '@/models/Lead';
-import { connectToDatabase } from '@/lib/db';
+import { NextRequest } from 'next/server';
+import { getSupabaseAdmin } from '@/lib/db';
+import { mapLead, mapProposal } from '@/lib/mappers';
 
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    await connectToDatabase();
+    const supabase = getSupabaseAdmin();
     const { id } = await params;
 
-    const lead = await Lead.findById(id).lean();
-    if (!lead) {
+    const { data: leadRow, error: leadError } = await supabase
+      .from('leads')
+      .select('*')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (leadError) throw leadError;
+    if (!leadRow) {
       return Response.json({ error: 'Lead not found' }, { status: 404 });
     }
 
-    const proposals = await Proposal.find({ leadId: id }).sort({ createdAt: -1 }).lean();
+    const { data: proposalRows, error: proposalsError } = await supabase
+      .from('proposals')
+      .select('*')
+      .eq('lead_id', id)
+      .order('created_at', { ascending: false });
 
-    // Format logs
-    const logs = [];
+    if (proposalsError) throw proposalsError;
 
-    // Lead Creation
+    const lead = mapLead(leadRow)!;
+    const proposals = (proposalRows || []).map((row) => mapProposal(row)!);
+
+    const logs: any[] = [];
+
     logs.push({
       _id: `lead-created-${lead._id}`,
       type: 'lead_created',
@@ -30,7 +42,6 @@ export async function GET(
       description: `Lead profile for ${lead.name} (${lead.company}) was created.`,
     });
 
-    // Followups from lead
     if (lead.followups) {
       lead.followups.forEach((f: any) => {
         logs.push({
@@ -43,7 +54,6 @@ export async function GET(
       });
     }
 
-    // Proposals
     proposals.forEach((p: any) => {
       logs.push({
         _id: `proposal-created-${p._id}`,
@@ -52,11 +62,11 @@ export async function GET(
         title: 'Proposal Created',
         description: `Proposal "${p.title}" was generated.`,
       });
-      if (p.status === 'accepted' || p.status === 'signed') {
+      if (p.status === 'completed' || p.status === 'accepted' || p.status === 'signed') {
         logs.push({
           _id: `proposal-accepted-${p._id}`,
           type: 'proposal_accepted',
-          date: p.updatedAt || p.createdAt,
+          date: p.signedAt || p.updatedAt || p.createdAt,
           title: 'Proposal Accepted',
           description: `Proposal "${p.title}" was accepted.`,
         });
@@ -72,6 +82,9 @@ export async function GET(
     });
   } catch (error: any) {
     console.error('Error fetching lead docs:', error);
-    return Response.json({ error: error.message || 'Failed to fetch lead docs' }, { status: 500 });
+    return Response.json(
+      { error: error.message || 'Failed to fetch lead docs' },
+      { status: 500 }
+    );
   }
 }

@@ -1,22 +1,28 @@
-import { NextResponse } from 'next/server';
-import { connectToDatabase } from '@/lib/db';
-import Client from '@/models/Client';
-import Lead from '@/models/Lead';
+import { getSupabaseAdmin } from '@/lib/db';
+import { mapClient } from '@/lib/mappers';
 
 export async function GET() {
   try {
-    await connectToDatabase();
-    // Populate the origin lead details for CRM auditability
-    const clients = await Client.find({}).populate('leadId').sort({ createdAt: -1 }).lean();
-    return Response.json(clients);
+    const supabase = getSupabaseAdmin();
+    const { data, error } = await supabase
+      .from('clients')
+      .select('*, lead:leads(*)')
+      .order('created_at', { ascending: false });
+
+    if (error) throw error;
+
+    return Response.json((data || []).map((row) => mapClient(row)));
   } catch (error: any) {
-    return Response.json({ error: error.message || 'Failed to fetch clients' }, { status: 500 });
+    return Response.json(
+      { error: error.message || 'Failed to fetch clients' },
+      { status: 500 }
+    );
   }
 }
 
 export async function POST(request: Request) {
   try {
-    await connectToDatabase();
+    const supabase = getSupabaseAdmin();
     const body = await request.json();
     const { companyName, contactName, email, phone, address, leadId } = body;
 
@@ -24,21 +30,34 @@ export async function POST(request: Request) {
       return Response.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
-    const newClient = await Client.create({
-      companyName,
-      contactName,
-      email,
-      phone,
-      address: address || '',
-      leadId: leadId || undefined,
-    });
+    const { data: newClient, error } = await supabase
+      .from('clients')
+      .insert({
+        company_name: companyName,
+        contact_name: contactName,
+        email,
+        phone,
+        address: address || '',
+        lead_id: leadId || null,
+        links: [],
+      })
+      .select('*')
+      .single();
+
+    if (error) throw error;
 
     if (leadId) {
-      await Lead.findByIdAndUpdate(leadId, { status: 'converted' });
+      await supabase
+        .from('leads')
+        .update({ status: 'sale_win' })
+        .eq('id', leadId);
     }
 
-    return Response.json(newClient, { status: 201 });
+    return Response.json(mapClient(newClient), { status: 201 });
   } catch (error: any) {
-    return Response.json({ error: error.message || 'Failed to create client' }, { status: 500 });
+    return Response.json(
+      { error: error.message || 'Failed to create client' },
+      { status: 500 }
+    );
   }
 }

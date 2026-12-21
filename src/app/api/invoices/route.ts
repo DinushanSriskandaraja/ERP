@@ -1,29 +1,29 @@
-import { NextResponse } from 'next/server';
-import { connectToDatabase } from '@/lib/db';
-import Invoice from '@/models/Invoice';
-import Client from '@/models/Client';
-import CompanyProfile from '@/models/CompanyProfile';
+import { getSupabaseAdmin } from '@/lib/db';
+import { mapInvoice } from '@/lib/mappers';
 import { getNextInvoiceNumber } from '@/lib/invoiceHelper';
-
 
 export async function GET() {
   try {
-    await connectToDatabase();
-    // Populate client details to display invoice client name/company
-    const invoices = await Invoice.find({})
-      .populate('clientId')
-      .populate('proposalId')
-      .sort({ createdAt: -1 })
-      .lean();
-    return Response.json(invoices);
+    const supabase = getSupabaseAdmin();
+    const { data, error } = await supabase
+      .from('invoices')
+      .select('*, client:clients(*), proposal:proposals(*)')
+      .order('created_at', { ascending: false });
+
+    if (error) throw error;
+
+    return Response.json((data || []).map((row) => mapInvoice(row)));
   } catch (error: any) {
-    return Response.json({ error: error.message || 'Failed to fetch invoices' }, { status: 500 });
+    return Response.json(
+      { error: error.message || 'Failed to fetch invoices' },
+      { status: 500 }
+    );
   }
 }
 
 export async function POST(request: Request) {
   try {
-    await connectToDatabase();
+    const supabase = getSupabaseAdmin();
     const body = await request.json();
     const { clientId, proposalId, dueDate, items, totalAmount, currency } = body;
 
@@ -31,38 +31,61 @@ export async function POST(request: Request) {
       return Response.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
-    const profile = await CompanyProfile.findOne({});
-    let lastInvoiceNumber = profile?.lastInvoiceNumber || undefined;
+    const { data: profile } = await supabase
+      .from('company_profiles')
+      .select('id, last_invoice_number')
+      .order('created_at', { ascending: true })
+      .limit(1)
+      .maybeSingle();
 
-    // If there is no lastInvoiceNumber in profile, check if there are any invoices in DB
+    let lastInvoiceNumber: string | undefined =
+      profile?.last_invoice_number || undefined;
+
     if (!lastInvoiceNumber) {
-      const lastInvoice = await Invoice.findOne().sort({ createdAt: -1 });
+      const { data: lastInvoice } = await supabase
+        .from('invoices')
+        .select('invoice_number')
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
       if (lastInvoice) {
-        lastInvoiceNumber = lastInvoice.invoiceNumber;
+        lastInvoiceNumber = lastInvoice.invoice_number;
       }
     }
 
     const invoiceNumber = getNextInvoiceNumber(lastInvoiceNumber);
 
-    const newInvoice = await Invoice.create({
-      invoiceNumber,
-      clientId,
-      proposalId: proposalId || undefined,
-      issueDate: new Date(),
-      dueDate: new Date(dueDate),
-      items,
-      totalAmount,
-      currency: currency || 'USD',
-      status: 'unpaid',
-    });
+    const { data: newInvoice, error } = await supabase
+      .from('invoices')
+      .insert({
+        invoice_number: invoiceNumber,
+        client_id: clientId,
+        proposal_id: proposalId || null,
+        issue_date: new Date().toISOString(),
+        due_date: new Date(dueDate).toISOString(),
+        items,
+        total_amount: totalAmount ?? 0,
+        currency: currency || 'USD',
+        status: 'unpaid',
+      })
+      .select('*, client:clients(*), proposal:proposals(*)')
+      .single();
+
+    if (error) throw error;
 
     if (profile) {
-      profile.lastInvoiceNumber = invoiceNumber;
-      await profile.save();
+      await supabase
+        .from('company_profiles')
+        .update({ last_invoice_number: invoiceNumber })
+        .eq('id', profile.id);
     }
 
-    return Response.json(newInvoice, { status: 201 });
+    return Response.json(mapInvoice(newInvoice), { status: 201 });
   } catch (error: any) {
-    return Response.json({ error: error.message || 'Failed to create invoice' }, { status: 500 });
+    return Response.json(
+      { error: error.message || 'Failed to create invoice' },
+      { status: 500 }
+    );
   }
 }

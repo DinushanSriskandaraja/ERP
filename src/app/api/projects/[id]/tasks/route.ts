@@ -1,6 +1,5 @@
-import { NextResponse } from 'next/server';
-import { connectToDatabase } from '@/lib/db';
-import Task from '@/models/Task';
+import { getSupabaseAdmin } from '@/lib/db';
+import { mapTask } from '@/lib/mappers';
 
 type RouteParams = {
   params: Promise<{ id: string }>;
@@ -8,18 +7,29 @@ type RouteParams = {
 
 export async function GET(request: Request, { params }: RouteParams) {
   try {
-    await connectToDatabase();
+    const supabase = getSupabaseAdmin();
     const { id } = await params;
-    const tasks = await Task.find({ projectId: id }).populate('assigneeId').sort({ createdAt: 1 }).lean();
-    return Response.json(tasks);
+
+    const { data, error } = await supabase
+      .from('tasks')
+      .select('*, assignee:employees(*)')
+      .eq('project_id', id)
+      .order('created_at', { ascending: true });
+
+    if (error) throw error;
+
+    return Response.json((data || []).map((row) => mapTask(row)));
   } catch (error: any) {
-    return Response.json({ error: error.message || 'Failed to fetch tasks' }, { status: 500 });
+    return Response.json(
+      { error: error.message || 'Failed to fetch tasks' },
+      { status: 500 }
+    );
   }
 }
 
 export async function POST(request: Request, { params }: RouteParams) {
   try {
-    await connectToDatabase();
+    const supabase = getSupabaseAdmin();
     const { id } = await params;
     const body = await request.json();
     const { title, description, assigneeId, dueDate, subtasks } = body;
@@ -28,18 +38,27 @@ export async function POST(request: Request, { params }: RouteParams) {
       return Response.json({ error: 'Title is required' }, { status: 400 });
     }
 
-    const newTask = await Task.create({
-      projectId: id,
-      title,
-      description: description || '',
-      status: 'todo',
-      assigneeId: assigneeId || undefined,
-      dueDate: dueDate ? new Date(dueDate) : undefined,
-      subtasks: subtasks || [],
-    });
+    const { data: newTask, error } = await supabase
+      .from('tasks')
+      .insert({
+        project_id: id,
+        title,
+        description: description || '',
+        status: 'todo',
+        assignee_id: assigneeId || null,
+        due_date: dueDate ? new Date(dueDate).toISOString() : null,
+        subtasks: subtasks || [],
+      })
+      .select('*, assignee:employees(*)')
+      .single();
 
-    return Response.json(newTask, { status: 201 });
+    if (error) throw error;
+
+    return Response.json(mapTask(newTask), { status: 201 });
   } catch (error: any) {
-    return Response.json({ error: error.message || 'Failed to create task' }, { status: 500 });
+    return Response.json(
+      { error: error.message || 'Failed to create task' },
+      { status: 500 }
+    );
   }
 }

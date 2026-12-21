@@ -25,24 +25,31 @@
       {
         "from": ".next/static",
         "to": ".next/standalone/.next/static",
-        "filter": ["**/*"]
+        "filter": [
+          "**/*"
+        ]
       },
       {
         "from": "public",
         "to": ".next/standalone/public",
-        "filter": ["**/*"]
+        "filter": [
+          "**/*"
+        ]
       }
     ],
     "extraMetadata": {
       "main": "electron/main.js"
     },
     "win": {
-      "target": ["nsis", "portable"]
+      "target": [
+        "nsis",
+        "portable"
+      ]
     }
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.1",
     "lucide-react": "^1.21.0",
-    "mongoose": "^9.7.2",
     "next": "16.2.9",
     "nodemailer": "^9.0.1",
     "pdfkit": "^0.19.1",

@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ShieldCheck, Mail, Lock, Loader2, ArrowRight } from 'lucide-react';
+import { ShieldCheck, Mail, Lock, Loader2, ArrowRight, AlertCircle, CheckCircle2 } from 'lucide-react';
 
 function LoginContent() {
   const router = useRouter();
@@ -57,12 +57,8 @@ function LoginContent() {
   };
 
   return (
-    <div className="w-full max-w-md bg-card border border-border/80 rounded-3xl shadow-xl overflow-hidden p-8 relative group">
-      {/* Background orange highlight glow */}
-      <div className="absolute -top-24 -left-24 w-48 h-48 rounded-full bg-primary/10 blur-3xl group-hover:bg-primary/15 transition-all duration-500" />
-      <div className="absolute -bottom-24 -right-24 w-48 h-48 rounded-full bg-primary/5 blur-3xl group-hover:bg-primary/10 transition-all duration-500" />
-
-      <div className="relative space-y-6">
+    <div className="w-full max-w-md bg-card border border-border rounded-3xl shadow-lg overflow-hidden p-8 relative">
+      <div className="space-y-6">
         {/* Header */}
         <div className="text-center space-y-2.5">
           <div className="mx-auto h-12 w-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary shadow-inner">
@@ -80,13 +76,15 @@ function LoginContent() {
 
         {/* Messages */}
         {errorMsg && (
-          <div className="p-3.5 rounded-2xl bg-rose-100 dark:bg-rose-950/30 text-rose-800 dark:text-rose-400 text-xs font-semibold border border-rose-200/50 dark:border-rose-950/50 animate-shake">
-            ⚠️ {errorMsg}
+          <div className="flex items-center gap-2 p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 text-xs font-semibold border border-rose-200 dark:border-rose-800/60">
+            <AlertCircle size={15} className="shrink-0" />
+            <span>{errorMsg}</span>
           </div>
         )}
         {successMsg && (
-          <div className="p-3.5 rounded-2xl bg-emerald-100 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-400 text-xs font-semibold border border-emerald-200/50 dark:border-emerald-950/50">
-            ✓ {successMsg}
+          <div className="flex items-center gap-2 p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 text-xs font-semibold border border-emerald-200 dark:border-emerald-800/60">
+            <CheckCircle2 size={15} className="shrink-0" />
+            <span>{successMsg}</span>
           </div>
         )}
 

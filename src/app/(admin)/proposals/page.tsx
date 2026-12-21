@@ -13,6 +13,8 @@ import {
   Loader2,
   Pencil,
 } from 'lucide-react';
+import Link from 'next/link';
+import type { DefaultChecklistItem } from '@/lib/defaultServices';
 
 interface ProposalItem {
   description: string;
@@ -47,6 +49,23 @@ interface Proposal {
   scopeOfWork?: string[];
   timeline?: { phase: string; duration: string }[];
   paymentTerms?: { milestone: string; percentage: number; amount: number }[];
+  serviceId?: string;
+  projectChecklist?: DefaultChecklistItem[];
+}
+
+interface ProjectServiceTemplate {
+  _id: string;
+  name: string;
+  category: string;
+  title: string;
+  details: string;
+  currency: 'USD' | 'LKR' | 'GBP' | 'AUD';
+  techStack: string[];
+  scopeOfWork: string[];
+  timeline: { phase: string; duration: string }[];
+  items: ProposalItem[];
+  paymentTerms: { milestone: string; percentage: number }[];
+  defaultChecklist: DefaultChecklistItem[];
 }
 
 interface Lead {
@@ -60,6 +79,7 @@ export default function ProposalsPage() {
   const [proposals, setProposals] = useState<Proposal[]>([]);
   const [leads, setLeads] = useState<Lead[]>([]);
   const [clients, setClients] = useState<{ _id: string; companyName: string; contactName: string }[]>([]);
+  const [serviceTemplates, setServiceTemplates] = useState<ProjectServiceTemplate[]>([]);
   const [loading, setLoading] = useState(true);
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingProposalId, setEditingProposalId] = useState<string | null>(null);
@@ -126,183 +146,27 @@ export default function ProposalsPage() {
     { milestone: 'Initial Deposit', percentage: 50 },
     { milestone: 'Final Payment', percentage: 50 }
   ]);
+  const [selectedServiceId, setSelectedServiceId] = useState<string>('');
+  const [projectChecklist, setProjectChecklist] = useState<DefaultChecklistItem[]>([]);
 
-  const loadTemplate = (type: string) => {
-    if (type === 'redact_media') {
-      setTitle('Web Application Solution for Redact Media');
-      setDetails('Designing and developing a professional website that will establish a strong digital presence, enhance customer interaction, and effectively promote services for Redact Media (PVT) LTD.');
-      setTechStack(['Next.js', 'Tailwind CSS', 'Framer Motion']);
-      setScopeOfWork([
-        'Establish an engaging online presence with pages like Home, About, and Services',
-        'Implement a Call Scheduling system to allow customers to easily book consultations or appointments online',
-        'Ensure a user-friendly and responsive design across all devices',
-        'Highlight expertise and services in a visually appealing and easy-to-navigate format',
-        'Apply Search Engine Optimization (SEO) best practices to improve organic visibility',
-        'Integrate Google Analytics to track and analyze website performance'
-      ]);
-      setTimeline([
-        { phase: 'Designing & Development', duration: '1 week' },
-        { phase: 'SEO Content Writing', duration: '1 week' },
-        { phase: 'Original Content Integration', duration: '1 week' },
-        { phase: 'Quality assurance & Deployment', duration: '1 week' },
-        { phase: 'Buffer & Real-time testing', duration: '2 weeks' }
-      ]);
-      setItems([
-        { description: 'Website Design & Development', quantity: 1, price: 60000 }
-      ]);
-      setPaymentTerms([
-        { milestone: 'Initial Deposit', percentage: 50 },
-        { milestone: 'Final Payment', percentage: 50 }
-      ]);
-      setProposalCurrency('LKR');
-    } else if (type === 'basic_static') {
-      setTitle('Basic Static Website Development');
-      setDetails('Design and development of a professional static informational website to establish your business online presence.');
-      setTechStack(['HTML', 'CSS', 'JavaScript', 'Tailwind CSS']);
-      setScopeOfWork([
-        'Design and develop responsive multi-page static layout (Home, About, Services, Contact)',
-        'Apply basic Search Engine Optimization (SEO) best practices',
-        'Implement contact form submission integration',
-        'Ensure fully mobile responsive design across all screen sizes'
-      ]);
-      setTimeline([
-        { phase: 'Designing & Prototyping', duration: '1 week' },
-        { phase: 'HTML/CSS/JS Coding Development', duration: '2 weeks' },
-        { phase: 'Deployment & Domain Setup', duration: '1 week' },
-        { phase: 'Buffer & Real-time testing', duration: '2 weeks' }
-      ]);
-      setItems([
-        { description: 'Basic Static Website Design & Development', quantity: 1, price: 60000 }
-      ]);
-      setPaymentTerms([
-        { milestone: 'Initial Deposit', percentage: 50 },
-        { milestone: 'Final Payment', percentage: 50 }
-      ]);
-      setProposalCurrency('LKR');
-    } else if (type === 'dynamic_website') {
-      setTitle('Dynamic CMS Website Development');
-      setDetails('Design and development of a dynamic content-managed website with interactive features and content manager panel.');
-      setTechStack(['Next.js', 'Tailwind CSS', 'MongoDB', 'Node.js']);
-      setScopeOfWork([
-        'Develop custom Content Management System (CMS) admin panel',
-        'Implement dynamic pages and blogs listing database',
-        'Integrate advanced contact and consultation forms',
-        'Implement SEO best practices and Google Analytics integration'
-      ]);
-      setTimeline([
-        { phase: 'UI/UX Designing & Prototyping', duration: '1 week' },
-        { phase: 'Database Setup & Core Coding Development', duration: '2 weeks' },
-        { phase: 'Deployment & CMS Handover', duration: '1 week' },
-        { phase: 'Buffer & Real-time testing', duration: '2 weeks' }
-      ]);
-      setItems([
-        { description: 'Dynamic CMS Website Design & Development', quantity: 1, price: 80000 }
-      ]);
-      setPaymentTerms([
-        { milestone: 'Initial Deposit', percentage: 40 },
-        { milestone: 'Development Milestone completion', percentage: 30 },
-        { milestone: 'Final Handover & Release', percentage: 30 }
-      ]);
-      setProposalCurrency('LKR');
-    } else if (type === 'ecommerce_no_pay') {
-      setTitle('E-commerce Store Catalog Development');
-      setDetails('Development of a digital storefront/catalog allowing clients to browse products, add to cart, and send orders via email/WhatsApp without online payment integration.');
-      setTechStack(['Next.js', 'Tailwind CSS', 'MongoDB', 'Node.js']);
-      setScopeOfWork([
-        'Create catalog page with product search, filter, and detail pages',
-        'Build responsive shopping cart and check-out catalog checkout form',
-        'Integrate email/WhatsApp notification on order checkouts',
-        'Implement administrator dashboard to manage product inventory'
-      ]);
-      setTimeline([
-        { phase: 'UI/UX Prototyping & Database configuration', duration: '1 week' },
-        { phase: 'Core Coding Development (Catalog & Cart)', duration: '2 weeks' },
-        { phase: 'Deployment & Admin Panel Handover', duration: '1 week' },
-        { phase: 'Buffer & Real-time testing', duration: '2 weeks' }
-      ]);
-      setItems([
-        { description: 'E-commerce Catalog Storefront Development (No payment gateway)', quantity: 1, price: 90000 }
-      ]);
-      setPaymentTerms([
-        { milestone: 'Initial Deposit', percentage: 50 },
-        { milestone: 'Final Release', percentage: 50 }
-      ]);
-      setProposalCurrency('LKR');
-    } else if (type === 'ecommerce_pay') {
-      setTitle('E-commerce Store with Payment Gateway');
-      setDetails('Development of a complete online store with shopping cart, administrator stock manager, customer accounts, and secure checkout payment gateway integration.');
-      setTechStack(['Next.js', 'Tailwind CSS', 'MongoDB', 'Node.js', 'Stripe']);
-      setScopeOfWork([
-        'Design interactive shopping cart and user checkout interfaces',
-        'Integrate secure Stripe/local payment gateway card processing APIs',
-        'Create robust administrator product inventory and order logs panel',
-        'Set up automated transactional invoices and order confirmation receipts'
-      ]);
-      setTimeline([
-        { phase: 'UX/UI Wireframes & Payment API Configuration', duration: '1 week' },
-        { phase: 'Cart & Payment Checkout Coding Development', duration: '2 weeks' },
-        { phase: 'Deployment & Store launch', duration: '1 week' },
-        { phase: 'Buffer & Real-time testing', duration: '2 weeks' }
-      ]);
-      setItems([
-        { description: 'E-commerce Platform Development with secure Payment Gateway', quantity: 1, price: 100000 }
-      ]);
-      setPaymentTerms([
-        { milestone: 'Initial Deposit', percentage: 40 },
-        { milestone: 'Payment integration milestone', percentage: 40 },
-        { milestone: 'Deployment & Handover', percentage: 20 }
-      ]);
-      setProposalCurrency('LKR');
-    } else if (type === 'basic_mobile') {
-      setTitle('Basic Mobile Application');
-      setDetails('Development of a cross-platform mobile application displaying static/semi-dynamic feeds and basic contact layouts.');
-      setTechStack(['React Native', 'TypeScript', 'Node.js', 'Express']);
-      setScopeOfWork([
-        'Develop cross-platform application (iOS & Android) layouts',
-        'Integrate state-management and screen navigation routes',
-        'Configure app store deployment assets and configurations',
-        'Verify responsive layout across multiple displays'
-      ]);
-      setTimeline([
-        { phase: 'UI Design & Wireframing', duration: '1 week' },
-        { phase: 'React Native Layout coding development', duration: '3 weeks' },
-        { phase: 'App Store Submission & QA testing', duration: '1 week' },
-        { phase: 'Buffer & App Store Release', duration: '1 week' }
-      ]);
-      setItems([
-        { description: 'Basic Mobile Application Development', quantity: 1, price: 300000 }
-      ]);
-      setPaymentTerms([
-        { milestone: 'Initial Deposit', percentage: 50 },
-        { milestone: 'Final App Store Release', percentage: 50 }
-      ]);
-      setProposalCurrency('LKR');
-    } else if (type === 'mid_mobile') {
-      setTitle('Mid-Level Dynamic Mobile Application');
-      setDetails('Development of a dynamic mobile application with customer user profiles, push notifications, and remote backend API services.');
-      setTechStack(['React Native', 'TypeScript', 'Node.js', 'Express', 'MongoDB']);
-      setScopeOfWork([
-        'Implement secure JWT authentication (Sign up / Login)',
-        'Configure server-side Push Notifications (FCM / APNS)',
-        'Integrate database backend and secure server APIs',
-        'Design dashboard user interface and dynamic content feeds'
-      ]);
-      setTimeline([
-        { phase: 'UI/UX Design & Backend Schema Setup', duration: '2 weeks' },
-        { phase: 'Core App coding development & API integration', duration: '4 weeks' },
-        { phase: 'Store Submission & Beta testing', duration: '2 weeks' },
-        { phase: 'Buffer & App Store Release', duration: '2 weeks' }
-      ]);
-      setItems([
-        { description: 'Mid-Level Dynamic Mobile Application Development', quantity: 1, price: 300000 }
-      ]);
-      setPaymentTerms([
-        { milestone: 'Initial Deposit', percentage: 30 },
-        { milestone: 'Backend & Core App milestone', percentage: 40 },
-        { milestone: 'App Store Release & final handoff', percentage: 30 }
-      ]);
-      setProposalCurrency('LKR');
-    }
+  const loadTemplate = (serviceId: string) => {
+    const svc = serviceTemplates.find((s) => s._id === serviceId);
+    if (!svc) return;
+
+    setSelectedServiceId(svc._id);
+    setTitle(svc.title);
+    setDetails(svc.details || '');
+    setTechStack(svc.techStack || []);
+    setScopeOfWork(svc.scopeOfWork?.length ? svc.scopeOfWork : ['']);
+    setTimeline(svc.timeline?.length ? svc.timeline : [{ phase: '', duration: '' }]);
+    setItems(svc.items?.length ? svc.items : [{ description: '', quantity: 1, price: 0 }]);
+    setPaymentTerms(
+      svc.paymentTerms?.length
+        ? svc.paymentTerms
+        : [{ milestone: 'Initial Deposit', percentage: 50 }, { milestone: 'Final Payment', percentage: 50 }]
+    );
+    setProposalCurrency(svc.currency || 'LKR');
+    setProjectChecklist(svc.defaultChecklist || []);
   };
 
   const handleAddCustomTech = () => {
@@ -318,18 +182,21 @@ export default function ProposalsPage() {
 
   const fetchData = async () => {
     try {
-      const [propRes, leadRes, clientRes] = await Promise.all([
+      const [propRes, leadRes, clientRes, svcRes] = await Promise.all([
         fetch('/api/proposals'),
         fetch('/api/leads'),
         fetch('/api/clients'),
+        fetch('/api/services?activeOnly=true'),
       ]);
       const propData = await propRes.json();
       const leadData = await leadRes.json();
       const clientData = await clientRes.json();
+      const svcData = await svcRes.json();
 
       setProposals(Array.isArray(propData) ? propData : []);
       setLeads(Array.isArray(leadData) ? leadData : []);
       setClients(Array.isArray(clientData) ? clientData : []);
+      setServiceTemplates(Array.isArray(svcData) ? svcData : []);
     } catch (err) {
       console.error(err);
     } finally {
@@ -374,6 +241,8 @@ export default function ProposalsPage() {
     setTimeline(proposal.timeline || []);
     setPaymentTerms(proposal.paymentTerms || []);
     setProposalCurrency(proposal.currency || 'LKR');
+    setSelectedServiceId(proposal.serviceId || '');
+    setProjectChecklist(proposal.projectChecklist || []);
     setFormStep(1);
     setShowAddModal(true);
   };
@@ -497,6 +366,8 @@ export default function ProposalsPage() {
             timeline,
             scopeOfWork: scopeOfWork.filter(s => s.trim() !== ''),
             paymentTerms: computedPaymentTerms,
+            serviceId: selectedServiceId || undefined,
+            projectChecklist,
             versionize,
           }),
         });
@@ -516,6 +387,8 @@ export default function ProposalsPage() {
             timeline,
             scopeOfWork: scopeOfWork.filter(s => s.trim() !== ''),
             paymentTerms: computedPaymentTerms,
+            serviceId: selectedServiceId || undefined,
+            projectChecklist,
           }),
         });
       }
@@ -779,7 +652,17 @@ export default function ProposalsPage() {
 
               {/* Template Import Action Bar */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 my-2.5 bg-primary/5 p-3 rounded-xl border border-primary/20">
-                <span className="text-[11px] text-muted-foreground font-medium">Want to import a project proposal template?</span>
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] text-muted-foreground font-medium">
+                    Import from Projects & Services:
+                  </span>
+                  <Link
+                    href="/services"
+                    className="text-[11px] font-bold text-primary hover:underline"
+                  >
+                    Customize
+                  </Link>
+                </div>
                 <select
                   onChange={(e) => {
                     if (e.target.value) {
@@ -789,13 +672,18 @@ export default function ProposalsPage() {
                   }}
                   className="text-xs p-2 rounded-lg border border-border bg-card text-foreground focus:outline-none focus:ring-1 focus:ring-primary font-semibold"
                 >
-                  <option value="">-- Choose Template --</option>
-                  <option value="basic_static">Basic Static Website (60k LKR)</option>
-                  <option value="dynamic_website">Dynamic Website (80k LKR)</option>
-                  <option value="ecommerce_no_pay">E-commerce without Payment Gateway (90k LKR)</option>
-                  <option value="ecommerce_pay">E-commerce with Payment Gateway (100k LKR)</option>
-                  <option value="basic_mobile">Basic Mobile App (300k LKR)</option>
-                  <option value="mid_mobile">Mid-level Mobile App (300k LKR)</option>
+                  <option value="">-- Choose Service Template --</option>
+                  {serviceTemplates.map((svc) => {
+                    const total = (svc.items || []).reduce(
+                      (sum, i) => sum + Number(i.quantity || 1) * Number(i.price || 0),
+                      0
+                    );
+                    return (
+                      <option key={svc._id} value={svc._id}>
+                        {svc.name} ({total.toLocaleString()} {svc.currency})
+                      </option>
+                    );
+                  })}
                 </select>
               </div>
               
@@ -834,7 +722,7 @@ export default function ProposalsPage() {
                       >
                         <option value="">-- Select Target --</option>
                         <optgroup label="CRM Leads">
-                          {leads.filter(l => l.status !== 'converted').map((l) => (
+                          {leads.filter(l => l.status !== 'sale_win' && l.status !== 'converted').map((l) => (
                             <option key={l._id} value={`lead:${l._id}`}>
                               {l.name} ({l.company})
                             </option>

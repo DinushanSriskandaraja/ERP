@@ -1,39 +1,74 @@
-import { NextResponse } from 'next/server';
-import { connectToDatabase } from '@/lib/db';
-import Lead from '@/models/Lead';
+import { getSupabaseAdmin } from '@/lib/db';
+import { ensureClientForLead } from '@/lib/ensureClientForLead';
+import { normalizeLeadStatus } from '@/lib/leadStatuses';
+import { mapLead } from '@/lib/mappers';
 
 export async function GET() {
   try {
-    await connectToDatabase();
-    const leads = await Lead.find({}).sort({ createdAt: -1 }).lean();
-    return Response.json(leads);
+    const supabase = getSupabaseAdmin();
+    const { data, error } = await supabase
+      .from('leads')
+      .select('*')
+      .order('created_at', { ascending: false });
+
+    if (error) throw error;
+
+    return Response.json((data || []).map((row) => mapLead(row)));
   } catch (error: any) {
-    return Response.json({ error: error.message || 'Failed to fetch leads' }, { status: 500 });
+    return Response.json(
+      { error: error.message || 'Failed to fetch leads' },
+      { status: 500 }
+    );
   }
 }
 
 export async function POST(request: Request) {
   try {
-    await connectToDatabase();
+    const supabase = getSupabaseAdmin();
     const body = await request.json();
-    
-    const { name, company, email, phone, notes } = body;
+
+    const { name, company, email, phone, notes, status } = body;
     if (!name || !company || !email || !phone) {
       return Response.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
-    const newLead = await Lead.create({
-      name,
-      company,
-      email,
-      phone,
-      notes: notes || '',
-      status: 'new',
-      followups: [],
-    });
+    const initialStatus = normalizeLeadStatus(status);
 
-    return Response.json(newLead, { status: 201 });
+    const { data, error } = await supabase
+      .from('leads')
+      .insert({
+        name,
+        company,
+        email,
+        phone,
+        notes: notes || '',
+        status: initialStatus,
+        followups: [],
+        links: [],
+      })
+      .select('*')
+      .single();
+
+    if (error) throw error;
+
+    let clientResult: { clientId: string; created: boolean } | null = null;
+    if (initialStatus === 'sale_win') {
+      clientResult = await ensureClientForLead(supabase, data);
+    }
+
+    return Response.json(
+      {
+        ...mapLead(data),
+        ...(clientResult
+          ? { clientId: clientResult.clientId, clientCreated: clientResult.created }
+          : {}),
+      },
+      { status: 201 }
+    );
   } catch (error: any) {
-    return Response.json({ error: error.message || 'Failed to create lead' }, { status: 500 });
+    return Response.json(
+      { error: error.message || 'Failed to create lead' },
+      { status: 500 }
+    );
   }
 }

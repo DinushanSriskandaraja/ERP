@@ -1,114 +1,203 @@
-import { NextResponse } from 'next/server';
-import { connectToDatabase } from '@/lib/db';
-import Proposal from '@/models/Proposal';
-import Lead from '@/models/Lead';
-import Client from '@/models/Client';
-import Invoice from '@/models/Invoice';
-import CompanyProfile from '@/models/CompanyProfile';
+import { getSupabaseAdmin } from '@/lib/db';
+import {
+  mapClient,
+  mapCompanyProfile,
+  mapInvoice,
+  mapProposal,
+} from '@/lib/mappers';
 import { generateProposalPdf } from '@/lib/pdf';
 import { sendProposalSignedCopy } from '@/lib/mail';
 import { getNextInvoiceNumber } from '@/lib/invoiceHelper';
-
+import { buildChecklistForProposal } from '@/lib/defaultServices';
 
 type RouteParams = {
   params: Promise<{ token: string }>;
 };
 
-// GET: Fetch proposal details by token (public portal)
 export async function GET(request: Request, { params }: RouteParams) {
   try {
-    await connectToDatabase();
+    const supabase = getSupabaseAdmin();
     const { token } = await params;
 
-    const proposal = await Proposal.findOne({ token }).populate('leadId').populate('clientId').lean();
+    const { data: proposal, error } = await supabase
+      .from('proposals')
+      .select('*, lead:leads(*), client:clients(*)')
+      .eq('token', token)
+      .maybeSingle();
+
+    if (error) throw error;
     if (!proposal) {
       return Response.json({ error: 'Proposal not found' }, { status: 404 });
     }
 
-    return Response.json(proposal);
+    return Response.json(mapProposal(proposal));
   } catch (error: any) {
-    return Response.json({ error: error.message || 'Failed to fetch proposal' }, { status: 500 });
+    return Response.json(
+      { error: error.message || 'Failed to fetch proposal' },
+      { status: 500 }
+    );
   }
 }
 
-// POST: Client approves and signs the proposal
 export async function POST(request: Request, { params }: RouteParams) {
   try {
-    await connectToDatabase();
+    const supabase = getSupabaseAdmin();
     const { token } = await params;
     const body = await request.json();
     const { signatureName, signatureData, signatureEmail, signaturePhone } = body;
 
     if (!signatureName || !signatureData || !signatureEmail || !signaturePhone) {
-      return Response.json({ error: 'Signature name, canvas drawing, contact email, and phone number are required' }, { status: 400 });
+      return Response.json(
+        {
+          error:
+            'Signature name, canvas drawing, contact email, and phone number are required',
+        },
+        { status: 400 }
+      );
     }
 
-    // 1. Find the proposal
-    const proposal = await Proposal.findOne({ token });
-    if (!proposal) {
+    const { data: proposalRow, error: proposalError } = await supabase
+      .from('proposals')
+      .select('*')
+      .eq('token', token)
+      .maybeSingle();
+
+    if (proposalError) throw proposalError;
+    if (!proposalRow) {
       return Response.json({ error: 'Proposal not found' }, { status: 404 });
     }
 
-    if (proposal.status === 'completed') {
-      return Response.json({ error: 'Proposal has already been signed and approved' }, { status: 400 });
+    if (proposalRow.status === 'completed') {
+      return Response.json(
+        { error: 'Proposal has already been signed and approved' },
+        { status: 400 }
+      );
     }
 
-    // 2. Find and update Lead or Client
-    let client;
-    if (proposal.clientId) {
-      client = await Client.findById(proposal.clientId);
-      if (!client) {
-        return Response.json({ error: 'Associated Client not found' }, { status: 404 });
+    let clientRow: any = null;
+
+    if (proposalRow.client_id) {
+      const { data: existingClient, error: clientErr } = await supabase
+        .from('clients')
+        .select('*')
+        .eq('id', proposalRow.client_id)
+        .maybeSingle();
+
+      if (clientErr) throw clientErr;
+      if (!existingClient) {
+        return Response.json(
+          { error: 'Associated Client not found' },
+          { status: 404 }
+        );
       }
-    } else if (proposal.leadId) {
-      const lead = await Lead.findById(proposal.leadId);
-      if (!lead) {
-        return Response.json({ error: 'Associated Lead not found' }, { status: 404 });
+      clientRow = existingClient;
+    } else if (proposalRow.lead_id) {
+      const { data: leadRow, error: leadErr } = await supabase
+        .from('leads')
+        .select('*')
+        .eq('id', proposalRow.lead_id)
+        .maybeSingle();
+
+      if (leadErr) throw leadErr;
+      if (!leadRow) {
+        return Response.json(
+          { error: 'Associated Lead not found' },
+          { status: 404 }
+        );
       }
 
-      // Update Lead Status
-      lead.status = 'converted';
-      await lead.save();
+      await supabase
+        .from('leads')
+        .update({ status: 'sale_win' })
+        .eq('id', leadRow.id);
 
-      // Find or create Client profile
-      client = await Client.findOne({ email: signatureEmail });
-      if (!client) {
-        client = await Client.create({
-          companyName: lead.company,
-          contactName: signatureName,
-          email: signatureEmail,
-          phone: signaturePhone,
-          leadId: lead._id,
-          address: '', // To be filled later
-        });
+      const escapedEmail = String(signatureEmail)
+        .trim()
+        .toLowerCase()
+        .replace(/[%_\\]/g, '\\$&');
+
+      const { data: matchedClient } = await supabase
+        .from('clients')
+        .select('*')
+        .ilike('email', escapedEmail)
+        .limit(1)
+        .maybeSingle();
+
+      if (matchedClient) {
+        clientRow = matchedClient;
+      } else {
+        const { data: createdClient, error: createClientErr } = await supabase
+          .from('clients')
+          .insert({
+            company_name: leadRow.company,
+            contact_name: signatureName,
+            email: signatureEmail,
+            phone: signaturePhone,
+            lead_id: leadRow.id,
+            address: '',
+            links: [],
+          })
+          .select('*')
+          .single();
+
+        if (createClientErr) throw createClientErr;
+        clientRow = createdClient;
       }
     } else {
-      return Response.json({ error: 'Proposal is not associated with a lead or client' }, { status: 400 });
+      return Response.json(
+        { error: 'Proposal is not associated with a lead or client' },
+        { status: 400 }
+      );
     }
 
-    // Update Proposal Status
-    proposal.status = 'completed';
-    proposal.signatureName = signatureName;
-    proposal.signatureEmail = signatureEmail;
-    proposal.signaturePhone = signaturePhone;
-    proposal.signatureData = signatureData;
-    proposal.signedAt = new Date();
-    if (client) {
-      proposal.clientId = client._id as any;
-    }
-    await proposal.save();
+    const signedAt = new Date().toISOString();
+    const { data: updatedProposalRow, error: updatePropErr } = await supabase
+      .from('proposals')
+      .update({
+        status: 'completed',
+        signature_name: signatureName,
+        signature_email: signatureEmail,
+        signature_phone: signaturePhone,
+        signature_data: signatureData,
+        signed_at: signedAt,
+        client_id: clientRow.id,
+      })
+      .eq('id', proposalRow.id)
+      .select('*, lead:leads(*), client:clients(*)')
+      .single();
 
-    // 3. Generate PDF Copy of the signed proposal & email it to the client
-    let companyProfile = await CompanyProfile.findOne({});
-    if (!companyProfile) {
-      companyProfile = await CompanyProfile.create({});
+    if (updatePropErr) throw updatePropErr;
+
+    const proposal = mapProposal(updatedProposalRow)!;
+    const client = mapClient(clientRow)!;
+
+    let { data: profileRow } = await supabase
+      .from('company_profiles')
+      .select('*')
+      .order('created_at', { ascending: true })
+      .limit(1)
+      .maybeSingle();
+
+    if (!profileRow) {
+      const { data: createdProfile } = await supabase
+        .from('company_profiles')
+        .insert({ company_name: 'Your Company Name' })
+        .select('*')
+        .single();
+      profileRow = createdProfile;
     }
+
+    const companyProfile = mapCompanyProfile(profileRow) || {
+      companyName: 'Your Company Name',
+      address: '',
+      email: '',
+      phone: '',
+      website: '',
+      taxNumber: '',
+    };
 
     try {
-      
       const pdfBuffer = await generateProposalPdf(proposal, companyProfile);
-      
-      // Send contract copy to both client email and company's internal archive email
       await sendProposalSignedCopy(
         `${signatureEmail}, tribetek.pvt@gmail.com`,
         signatureName,
@@ -119,68 +208,133 @@ export async function POST(request: Request, { params }: RouteParams) {
       console.error('Failed to generate or mail signed proposal PDF:', err);
     }
 
-    // 4. Issue Invoice(s) automatically
-    const invoices = [];
-    let lastInvoiceNumber = companyProfile.lastInvoiceNumber || undefined;
+    let lastInvoiceNumber: string | undefined =
+      profileRow?.last_invoice_number || undefined;
 
     if (!lastInvoiceNumber) {
-      const lastInvoice = await Invoice.findOne().sort({ createdAt: -1 });
-      if (lastInvoice) {
-        lastInvoiceNumber = lastInvoice.invoiceNumber;
+      const { data: lastInv } = await supabase
+        .from('invoices')
+        .select('invoice_number')
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (lastInv) {
+        lastInvoiceNumber = lastInv.invoice_number;
       }
     }
 
-    if (proposal.paymentTerms && proposal.paymentTerms.length > 0) {
-      for (let i = 0; i < proposal.paymentTerms.length; i++) {
-        const term = proposal.paymentTerms[i];
+    const invoiceInserts: Record<string, any>[] = [];
+    const paymentTerms = Array.isArray(proposal.paymentTerms)
+      ? proposal.paymentTerms
+      : [];
+
+    if (paymentTerms.length > 0) {
+      for (let i = 0; i < paymentTerms.length; i++) {
+        const term = paymentTerms[i];
         const invoiceNumber = getNextInvoiceNumber(lastInvoiceNumber);
-        lastInvoiceNumber = invoiceNumber; // Update for next iteration
+        lastInvoiceNumber = invoiceNumber;
 
         const dueDate = new Date();
-        // Stagger due dates: 14 days + 14 days per milestone
-        dueDate.setDate(dueDate.getDate() + 14 + (i * 14));
+        dueDate.setDate(dueDate.getDate() + 14 + i * 14);
 
-        const milestoneInvoice = await Invoice.create({
-          invoiceNumber,
-          clientId: client._id,
-          proposalId: proposal._id,
-          issueDate: new Date(),
-          dueDate,
-          items: [{
-            description: `${term.milestone} (${term.percentage}% for ${proposal.title})`,
-            quantity: 1,
-            price: term.amount,
-          }],
-          totalAmount: term.amount,
+        invoiceInserts.push({
+          invoice_number: invoiceNumber,
+          client_id: clientRow.id,
+          proposal_id: proposalRow.id,
+          issue_date: new Date().toISOString(),
+          due_date: dueDate.toISOString(),
+          items: [
+            {
+              description: `${term.milestone} (${term.percentage}% for ${proposal.title})`,
+              quantity: 1,
+              price: term.amount,
+            },
+          ],
+          total_amount: term.amount,
           currency: proposal.currency || 'USD',
           status: 'unpaid',
         });
-        invoices.push(milestoneInvoice);
       }
     } else {
       const invoiceNumber = getNextInvoiceNumber(lastInvoiceNumber);
       lastInvoiceNumber = invoiceNumber;
-      
-      const dueDate = new Date();
-      dueDate.setDate(dueDate.getDate() + 14); // 14-day payment term
 
-      const invoice = await Invoice.create({
-        invoiceNumber,
-        clientId: client._id,
-        proposalId: proposal._id,
-        issueDate: new Date(),
-        dueDate,
+      const dueDate = new Date();
+      dueDate.setDate(dueDate.getDate() + 14);
+
+      invoiceInserts.push({
+        invoice_number: invoiceNumber,
+        client_id: clientRow.id,
+        proposal_id: proposalRow.id,
+        issue_date: new Date().toISOString(),
+        due_date: dueDate.toISOString(),
         items: proposal.items,
-        totalAmount: proposal.totalAmount,
+        total_amount: proposal.totalAmount,
         currency: proposal.currency || 'USD',
         status: 'unpaid',
       });
-      invoices.push(invoice);
     }
 
-    if (companyProfile) {
-      companyProfile.lastInvoiceNumber = lastInvoiceNumber;
-      await companyProfile.save();
+    const { data: createdInvoiceRows, error: invErr } = await supabase
+      .from('invoices')
+      .insert(invoiceInserts)
+      .select('*');
+
+    if (invErr) throw invErr;
+
+    if (profileRow && lastInvoiceNumber) {
+      await supabase
+        .from('company_profiles')
+        .update({ last_invoice_number: lastInvoiceNumber })
+        .eq('id', profileRow.id);
+    }
+
+    const invoices = (createdInvoiceRows || []).map((row) => mapInvoice(row));
+
+    // 5. Auto-create Default Project Checklist for the signed proposal
+    try {
+      let templateChecklist =
+        Array.isArray(proposalRow.project_checklist) &&
+        proposalRow.project_checklist.length > 0
+          ? proposalRow.project_checklist
+          : null;
+
+      if (!templateChecklist && proposalRow.service_id) {
+        const { data: svc } = await supabase
+          .from('project_services')
+          .select('default_checklist')
+          .eq('id', proposalRow.service_id)
+          .maybeSingle();
+        if (
+          svc &&
+          Array.isArray(svc.default_checklist) &&
+          svc.default_checklist.length > 0
+        ) {
+          templateChecklist = svc.default_checklist;
+        }
+      }
+
+      const checklistItems = buildChecklistForProposal(
+        {
+          scopeOfWork: proposal.scopeOfWork,
+          timeline: proposal.timeline,
+        },
+        templateChecklist
+      );
+
+      await supabase.from('proposal_checklists').upsert(
+        {
+          proposal_id: proposalRow.id,
+          client_id: clientRow.id,
+          service_id: proposalRow.service_id || null,
+          title: proposal.title,
+          items: checklistItems,
+          status: 'in_progress',
+        },
+        { onConflict: 'proposal_id' }
+      );
+    } catch (checklistErr) {
+      console.error('Failed to auto-create project checklist:', checklistErr);
     }
 
     return Response.json({
@@ -190,6 +344,9 @@ export async function POST(request: Request, { params }: RouteParams) {
       invoices,
     });
   } catch (error: any) {
-    return Response.json({ error: error.message || 'Approval processing failed' }, { status: 500 });
+    return Response.json(
+      { error: error.message || 'Approval processing failed' },
+      { status: 500 }
+    );
   }
 }

@@ -1,29 +1,41 @@
 import { NextResponse } from 'next/server';
-import { connectToDatabase } from '@/lib/db';
-import Invoice from '@/models/Invoice';
-import Client from '@/models/Client';
-import CompanyProfile from '@/models/CompanyProfile';
+import { getSupabaseAdmin } from '@/lib/db';
+import { mapClient, mapCompanyProfile, mapInvoice } from '@/lib/mappers';
 import { sendInvoiceEmail } from '@/lib/mail';
 import { generateInvoicePdf } from '@/lib/pdf';
 
 export async function POST(request: Request) {
   try {
-    await connectToDatabase();
+    const supabase = getSupabaseAdmin();
     const body = await request.json();
     const { invoiceId } = body;
 
     if (!invoiceId) {
-      return NextResponse.json({ error: 'Missing invoice ID' }, { status: 400 });
+      return NextResponse.json(
+        { error: 'Missing invoice ID' },
+        { status: 400 }
+      );
     }
 
-    const invoice = await Invoice.findById(invoiceId).populate('clientId');
-    if (!invoice) {
+    const { data: invoiceRow, error } = await supabase
+      .from('invoices')
+      .select('*, client:clients(*)')
+      .eq('id', invoiceId)
+      .maybeSingle();
+
+    if (error) throw error;
+    if (!invoiceRow) {
       return NextResponse.json({ error: 'Invoice not found' }, { status: 404 });
     }
 
-    const client = invoice.clientId as any;
+    const invoice = mapInvoice(invoiceRow)!;
+    const client = invoiceRow.client ? mapClient(invoiceRow.client) : null;
+
     if (!client || !client.email) {
-      return NextResponse.json({ error: 'Client email address not found' }, { status: 400 });
+      return NextResponse.json(
+        { error: 'Client email address not found' },
+        { status: 400 }
+      );
     }
 
     const formattedAmount = new Intl.NumberFormat('en-US', {
@@ -31,15 +43,19 @@ export async function POST(request: Request) {
       currency: 'USD',
     }).format(invoice.totalAmount);
 
-    // Generate PDF
     let pdfBuffer: Buffer | undefined;
     let companyProfile: any = null;
     try {
-      companyProfile = await CompanyProfile.findOne({});
-      pdfBuffer = await generateInvoicePdf(invoice, client, companyProfile);
+      const { data: profileRow } = await supabase
+        .from('company_profiles')
+        .select('*')
+        .order('created_at', { ascending: true })
+        .limit(1)
+        .maybeSingle();
+      companyProfile = profileRow ? mapCompanyProfile(profileRow) : null;
+      pdfBuffer = await generateInvoicePdf(invoice, client, companyProfile || {});
     } catch (pdfErr) {
       console.error('Failed to generate PDF for invoice email:', pdfErr);
-      // We will proceed without PDF if it fails, or we could return error
     }
 
     const success = await sendInvoiceEmail(
@@ -48,17 +64,26 @@ export async function POST(request: Request) {
       invoice.invoiceNumber,
       formattedAmount,
       invoice.items || [],
-      invoice.dueDate.toISOString(),
+      new Date(invoice.dueDate).toISOString(),
       pdfBuffer,
       companyProfile?.companyName || 'Our Company'
     );
 
     if (!success) {
-      return NextResponse.json({ error: 'Failed to send email via transporter' }, { status: 500 });
+      return NextResponse.json(
+        { error: 'Failed to send email via transporter' },
+        { status: 500 }
+      );
     }
 
-    return NextResponse.json({ success: true, message: 'Invoice email sent successfully' });
+    return NextResponse.json({
+      success: true,
+      message: 'Invoice email sent successfully',
+    });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Failed to send invoice email' }, { status: 500 });
+    return NextResponse.json(
+      { error: error.message || 'Failed to send invoice email' },
+      { status: 500 }
+    );
   }
 }

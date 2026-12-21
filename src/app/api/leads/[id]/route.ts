@@ -1,6 +1,8 @@
-import { NextResponse } from 'next/server';
-import { connectToDatabase } from '@/lib/db';
-import Lead from '@/models/Lead';
+import crypto from 'crypto';
+import { getSupabaseAdmin } from '@/lib/db';
+import { ensureClientForLead } from '@/lib/ensureClientForLead';
+import { normalizeLeadStatus } from '@/lib/leadStatuses';
+import { mapLead } from '@/lib/mappers';
 
 type RouteParams = {
   params: Promise<{ id: string }>;
@@ -8,58 +10,107 @@ type RouteParams = {
 
 export async function GET(request: Request, { params }: RouteParams) {
   try {
-    await connectToDatabase();
+    const supabase = getSupabaseAdmin();
     const { id } = await params;
-    const lead = await Lead.findById(id).lean();
+
+    const { data: lead, error } = await supabase
+      .from('leads')
+      .select('*')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (error) throw error;
     if (!lead) {
       return Response.json({ error: 'Lead not found' }, { status: 404 });
     }
-    return Response.json(lead);
+
+    return Response.json(mapLead(lead));
   } catch (error: any) {
-    return Response.json({ error: error.message || 'Failed to fetch lead' }, { status: 500 });
+    return Response.json(
+      { error: error.message || 'Failed to fetch lead' },
+      { status: 500 }
+    );
   }
 }
 
 export async function PUT(request: Request, { params }: RouteParams) {
   try {
-    await connectToDatabase();
+    const supabase = getSupabaseAdmin();
     const { id } = await params;
     const body = await request.json();
     const { status, notes, followupNote, name, company, email, phone, links } = body;
 
-    const lead = await Lead.findById(id);
-    if (!lead) {
+    const { data: existing, error: fetchError } = await supabase
+      .from('leads')
+      .select('*')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (fetchError) throw fetchError;
+    if (!existing) {
       return Response.json({ error: 'Lead not found' }, { status: 404 });
     }
 
-    if (name) lead.name = name;
-    if (company) lead.company = company;
-    if (email) lead.email = email;
-    if (phone) lead.phone = phone;
-    if (status) lead.status = status;
-    if (notes !== undefined) lead.notes = notes;
+    const updates: Record<string, any> = {};
+    if (name) updates.name = name;
+    if (company) updates.company = company;
+    if (email) updates.email = email;
+    if (phone) updates.phone = phone;
+    if (status) updates.status = normalizeLeadStatus(status);
+    if (notes !== undefined) updates.notes = notes;
+
     if (links !== undefined) {
       if (Array.isArray(links) && links.length > 5) {
-        return Response.json({ error: 'A maximum of 5 links are allowed' }, { status: 400 });
+        return Response.json(
+          { error: 'A maximum of 5 links are allowed' },
+          { status: 400 }
+        );
       }
-      lead.links = links;
+      updates.links = links;
     }
 
-    // Log followup if provided
     if (followupNote) {
-      lead.followups.push({
-        date: new Date(),
-        note: followupNote,
-      });
-      // automatically update lead status to contacted if it was new
-      if (lead.status === 'new') {
-        lead.status = 'contacted';
+      const currentFollowups = Array.isArray(existing.followups)
+        ? existing.followups
+        : [];
+      updates.followups = [
+        ...currentFollowups,
+        {
+          _id: crypto.randomUUID(),
+          date: new Date().toISOString(),
+          note: followupNote,
+        },
+      ];
+      const nextStatus = updates.status ?? normalizeLeadStatus(existing.status);
+      if (nextStatus === 'prospect') {
+        updates.status = 'lead';
       }
     }
 
-    await lead.save();
-    return Response.json(lead);
+    const { data: updated, error: updateError } = await supabase
+      .from('leads')
+      .update(updates)
+      .eq('id', id)
+      .select('*')
+      .single();
+
+    if (updateError) throw updateError;
+
+    let clientResult: { clientId: string; created: boolean } | null = null;
+    if (normalizeLeadStatus(updated.status) === 'sale_win') {
+      clientResult = await ensureClientForLead(supabase, updated);
+    }
+
+    return Response.json({
+      ...mapLead(updated),
+      ...(clientResult
+        ? { clientId: clientResult.clientId, clientCreated: clientResult.created }
+        : {}),
+    });
   } catch (error: any) {
-    return Response.json({ error: error.message || 'Failed to update lead' }, { status: 500 });
+    return Response.json(
+      { error: error.message || 'Failed to update lead' },
+      { status: 500 }
+    );
   }
 }

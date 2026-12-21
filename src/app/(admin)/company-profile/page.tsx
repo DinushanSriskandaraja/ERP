@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Building2, Save, Mail, Phone, Globe, MapPin, Receipt, Loader2 } from 'lucide-react';
+import { Building2, Save, Mail, Phone, Globe, MapPin, Receipt, Loader2, AlertCircle, CheckCircle2 } from 'lucide-react';
 
 export default function CompanyProfilePage() {
   const [loading, setLoading] = useState(true);
@@ -106,13 +106,15 @@ export default function CompanyProfilePage() {
           <form onSubmit={handleSubmit} className="p-6 space-y-6">
             {/* Alerts */}
             {errorMsg && (
-              <div className="p-3.5 rounded-xl bg-rose-100 dark:bg-rose-950/30 text-rose-800 dark:text-rose-400 text-xs font-semibold">
-                ⚠️ {errorMsg}
+              <div className="flex items-center gap-2 p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 text-xs font-semibold border border-rose-200 dark:border-rose-800/60">
+                <AlertCircle size={15} className="shrink-0" />
+                <span>{errorMsg}</span>
               </div>
             )}
             {successMsg && (
-              <div className="p-3.5 rounded-xl bg-emerald-100 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-400 text-xs font-semibold">
-                ✓ {successMsg}
+              <div className="flex items-center gap-2 p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 text-xs font-semibold border border-emerald-200 dark:border-emerald-800/60">
+                <CheckCircle2 size={15} className="shrink-0" />
+                <span>{successMsg}</span>
               </div>
             )}
 

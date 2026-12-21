@@ -1,57 +1,70 @@
-import mongoose from 'mongoose';
+import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
-const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017/tribetek_erp';
+let cachedClient: SupabaseClient | null = null;
+let cachedConfigSignature = '';
 
-if (!MONGODB_URI) {
-  throw new Error('Please define the MONGODB_URI environment variable inside .env.local');
+function isRealValue(val?: string): val is string {
+  if (!val) return false;
+  const trimmed = val.trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith('your-') || trimmed.startsWith('<your-')) return false;
+  return true;
 }
 
 /**
- * Global is used here to maintain a cached connection across hot reloads
- * in development. This prevents connections from growing exponentially
- * during API Route usage.
+ * Returns a server-side Supabase client.
+ * - Uses SUPABASE_SERVICE_ROLE_KEY / SUPABASE_SECRET_KEY when configured.
+ * - Otherwise uses NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY paired with the server-only
+ *   ERP_BACKEND_API_KEY header verified by private.is_valid_backend_request() RLS policies.
+ * - Automatically refreshes if .env.local reloads during `next dev`.
  */
-interface MongooseCache {
-  conn: typeof mongoose | null;
-  promise: Promise<typeof mongoose> | null;
-}
+export function getSupabaseAdmin(): SupabaseClient {
+  const supabaseUrl = [
+    process.env.NEXT_PUBLIC_SUPABASE_URL,
+    process.env.SUPABASE_URL,
+  ].find(isRealValue);
 
-declare global {
-  // eslint-disable-next-line no-var
-  var mongoose: MongooseCache;
-}
+  const serviceOrSecretKey = [
+    process.env.SUPABASE_SERVICE_ROLE_KEY,
+    process.env.SUPABASE_SECRET_KEY,
+  ].find(isRealValue);
 
-let cached = global.mongoose;
+  const publishableKey = [
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+  ].find(isRealValue);
 
-if (!cached) {
-  cached = global.mongoose = { conn: null, promise: null };
-}
+  const supabaseKey = serviceOrSecretKey || publishableKey;
+  const backendHeaderKey = isRealValue(process.env.ERP_BACKEND_API_KEY)
+    ? process.env.ERP_BACKEND_API_KEY.trim()
+    : '';
 
-export async function connectToDatabase() {
-  if (cached.conn) {
-    return cached.conn;
+  if (!supabaseUrl || !supabaseKey) {
+    throw new Error(
+      'Missing Supabase configuration. Please define NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY (or SUPABASE_SERVICE_ROLE_KEY) in .env.local'
+    );
   }
 
-  if (!cached.promise) {
-    const opts = {
-      bufferCommands: false,
-      maxPoolSize: 10,
-      minPoolSize: 1,
-      serverSelectionTimeoutMS: 5000, // Fail fast if MongoDB Atlas selection hangs (5s instead of 30s)
-      socketTimeoutMS: 45000,        // Close socket after 45s of inactivity
-    };
-
-    cached.promise = mongoose.connect(MONGODB_URI, opts).then((mongooseInstance) => {
-      return mongooseInstance;
-    });
+  const signature = `${supabaseUrl}|${supabaseKey}|${backendHeaderKey}`;
+  if (cachedClient && cachedConfigSignature === signature) {
+    return cachedClient;
   }
 
-  try {
-    cached.conn = await cached.promise;
-  } catch (e) {
-    cached.promise = null;
-    throw e;
+  const headers: Record<string, string> = {};
+  if (backendHeaderKey) {
+    headers['x-erp-backend-key'] = backendHeaderKey;
   }
 
-  return cached.conn;
+  cachedClient = createClient(supabaseUrl, supabaseKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+    },
+    global: {
+      headers,
+    },
+  });
+  cachedConfigSignature = signature;
+
+  return cachedClient;
 }

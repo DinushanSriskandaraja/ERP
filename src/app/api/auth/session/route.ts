@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { verifySession } from '@/lib/session';
-import { connectToDatabase } from '@/lib/db';
-import Employee from '@/models/Employee';
+import { getSupabaseAdmin } from '@/lib/db';
+import { DEFAULT_PERMISSIONS } from '@/lib/mappers';
 
 export async function GET() {
   try {
@@ -15,15 +15,24 @@ export async function GET() {
 
     const session = await verifySession(token);
     if (!session) {
-      return NextResponse.json({ error: 'Session expired or invalid' }, { status: 401 });
+      return NextResponse.json(
+        { error: 'Session expired or invalid' },
+        { status: 401 }
+      );
     }
 
-    // Verify active status in database
-    await connectToDatabase();
-    const employee = await Employee.findById(session.userId).lean();
-    if (!employee || employee.status !== 'active') {
-      const response = NextResponse.json({ error: 'Account has been deactivated' }, { status: 401 });
-      // Delete session cookie
+    const supabase = getSupabaseAdmin();
+    const { data: employee, error } = await supabase
+      .from('employees')
+      .select('id, name, email, role, status, permissions')
+      .eq('id', session.userId)
+      .maybeSingle();
+
+    if (error || !employee || employee.status !== 'active') {
+      const response = NextResponse.json(
+        { error: 'Account has been deactivated' },
+        { status: 401 }
+      );
       response.cookies.set('auth-token', '', {
         httpOnly: true,
         secure: process.env.NODE_ENV === 'production',
@@ -34,7 +43,6 @@ export async function GET() {
       return response;
     }
 
-    // Calculate initials
     const initials = employee.name
       ? employee.name
           .split(' ')
@@ -46,15 +54,18 @@ export async function GET() {
 
     return NextResponse.json({
       user: {
-        id: employee._id.toString(),
+        id: employee.id,
         name: employee.name,
         email: employee.email,
         role: employee.role,
-        permissions: employee.permissions || ['dashboard', 'leads', 'clients', 'proposals', 'invoices', 'accounts', 'employees', 'projects'],
+        permissions: employee.permissions || DEFAULT_PERMISSIONS,
         initials,
       },
     });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Failed to fetch session' }, { status: 500 });
+    return NextResponse.json(
+      { error: error.message || 'Failed to fetch session' },
+      { status: 500 }
+    );
   }
 }

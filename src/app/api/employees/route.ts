@@ -1,22 +1,30 @@
-import { NextResponse } from 'next/server';
-import { connectToDatabase } from '@/lib/db';
-import Employee from '@/models/Employee';
+import { getSupabaseAdmin } from '@/lib/db';
+import { DEFAULT_PERMISSIONS, mapEmployee } from '@/lib/mappers';
 import { hashPassword } from '@/lib/crypto';
 import { sendEmployeeWelcomeEmail } from '@/lib/mail';
 
 export async function GET() {
   try {
-    await connectToDatabase();
-    const employees = await Employee.find({}).sort({ name: 1 }).lean();
-    return Response.json(employees);
+    const supabase = getSupabaseAdmin();
+    const { data, error } = await supabase
+      .from('employees')
+      .select('*')
+      .order('name', { ascending: true });
+
+    if (error) throw error;
+
+    return Response.json((data || []).map((row) => mapEmployee(row, false)));
   } catch (error: any) {
-    return Response.json({ error: error.message || 'Failed to fetch employees' }, { status: 500 });
+    return Response.json(
+      { error: error.message || 'Failed to fetch employees' },
+      { status: 500 }
+    );
   }
 }
 
 export async function POST(request: Request) {
   try {
-    await connectToDatabase();
+    const supabase = getSupabaseAdmin();
     const body = await request.json();
     const { name, email, role, status, permissions } = body;
 
@@ -24,28 +32,40 @@ export async function POST(request: Request) {
       return Response.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
-    // Generate a temporary password (10 characters, alphanumeric)
+    const normalizedEmail = String(email).trim().toLowerCase();
     const tempPass = Math.random().toString(36).substring(2, 12);
     const hashedPassword = hashPassword(tempPass);
 
-    const newEmployee = await Employee.create({
-      name,
-      email,
-      role,
-      status: status || 'active',
-      password: hashedPassword,
-      permissions: permissions || undefined,
-    });
+    const { data, error } = await supabase
+      .from('employees')
+      .insert({
+        name,
+        email: normalizedEmail,
+        role,
+        status: status || 'active',
+        password: hashedPassword,
+        permissions: Array.isArray(permissions) ? permissions : DEFAULT_PERMISSIONS,
+      })
+      .select('*')
+      .single();
 
-    // Send credentials via email (or logs fallback)
-    await sendEmployeeWelcomeEmail(email, name, tempPass);
-
-    return Response.json(newEmployee, { status: 201 });
-  } catch (error: any) {
-    // Handle email duplicate key error
-    if (error.code === 11000) {
-      return Response.json({ error: 'Employee with this email already exists' }, { status: 400 });
+    if (error) {
+      if (error.code === '23505') {
+        return Response.json(
+          { error: 'Employee with this email already exists' },
+          { status: 400 }
+        );
+      }
+      throw error;
     }
-    return Response.json({ error: error.message || 'Failed to create employee' }, { status: 500 });
+
+    await sendEmployeeWelcomeEmail(normalizedEmail, name, tempPass);
+
+    return Response.json(mapEmployee(data, false), { status: 201 });
+  } catch (error: any) {
+    return Response.json(
+      { error: error.message || 'Failed to create employee' },
+      { status: 500 }
+    );
   }
 }

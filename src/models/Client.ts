@@ -1,37 +1,19 @@
-import mongoose, { Schema, Document, Model } from 'mongoose';
+import type { ILead } from './Lead';
 
 export interface ILink {
   name: string;
   url: string;
 }
 
-export interface IClient extends Document {
+export interface IClient {
+  _id: string;
+  id: string;
   companyName: string;
   contactName: string;
   email: string;
   phone: string;
-  leadId?: mongoose.Types.ObjectId;
+  leadId?: string | ILead;
   address: string;
   links: ILink[];
-  createdAt: Date;
+  createdAt: string;
 }
-
-const LinkSchema = new Schema<ILink>({
-  name: { type: String, required: true },
-  url: { type: String, required: true },
-});
-
-const ClientSchema = new Schema<IClient>({
-  companyName: { type: String, required: true },
-  contactName: { type: String, required: true },
-  email: { type: String, required: true },
-  phone: { type: String, required: true },
-  leadId: { type: Schema.Types.ObjectId, ref: 'Lead', required: false },
-  address: { type: String, default: '' },
-  links: [LinkSchema],
-  createdAt: { type: Date, default: Date.now },
-});
-
-const Client: Model<IClient> = mongoose.models.Client || mongoose.model<IClient>('Client', ClientSchema);
-
-export default Client;

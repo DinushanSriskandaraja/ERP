@@ -1,14 +1,19 @@
-import { NextResponse } from 'next/server';
-import { connectToDatabase } from '@/lib/db';
-import AccountTransaction from '@/models/AccountTransaction';
+import { getSupabaseAdmin } from '@/lib/db';
+import { mapAccountTransaction } from '@/lib/mappers';
 
 export async function GET() {
   try {
-    await connectToDatabase();
-    
-    const transactions = await AccountTransaction.find({}).sort({ date: -1 }).lean();
+    const supabase = getSupabaseAdmin();
 
-    // Compute aggregates
+    const { data, error } = await supabase
+      .from('account_transactions')
+      .select('*')
+      .order('date', { ascending: false });
+
+    if (error) throw error;
+
+    const transactions = (data || []).map((row) => mapAccountTransaction(row)!);
+
     let totalIncome = 0;
     let totalExpense = 0;
 
@@ -31,13 +36,16 @@ export async function GET() {
       },
     });
   } catch (error: any) {
-    return Response.json({ error: error.message || 'Failed to fetch accounts' }, { status: 500 });
+    return Response.json(
+      { error: error.message || 'Failed to fetch accounts' },
+      { status: 500 }
+    );
   }
 }
 
 export async function POST(request: Request) {
   try {
-    await connectToDatabase();
+    const supabase = getSupabaseAdmin();
     const body = await request.json();
     const { type, amount, category, description, date } = body;
 
@@ -51,16 +59,25 @@ export async function POST(request: Request) {
 
     const txDate = date ? new Date(date) : new Date();
 
-    const newTransaction = await AccountTransaction.create({
-      type,
-      amount: parseFloat(amount),
-      category,
-      description,
-      date: txDate,
-    });
+    const { data, error } = await supabase
+      .from('account_transactions')
+      .insert({
+        type,
+        amount: parseFloat(amount),
+        category,
+        description,
+        date: txDate.toISOString(),
+      })
+      .select('*')
+      .single();
 
-    return Response.json(newTransaction, { status: 201 });
+    if (error) throw error;
+
+    return Response.json(mapAccountTransaction(data), { status: 201 });
   } catch (error: any) {
-    return Response.json({ error: error.message || 'Failed to log transaction' }, { status: 500 });
+    return Response.json(
+      { error: error.message || 'Failed to log transaction' },
+      { status: 500 }
+    );
   }
 }

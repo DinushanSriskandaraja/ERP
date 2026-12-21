@@ -1,6 +1,5 @@
-import { NextResponse } from 'next/server';
-import { connectToDatabase } from '@/lib/db';
-import Project from '@/models/Project';
+import { getSupabaseAdmin } from '@/lib/db';
+import { mapProject } from '@/lib/mappers';
 
 type RouteParams = {
   params: Promise<{ id: string }>;
@@ -8,41 +7,99 @@ type RouteParams = {
 
 export async function GET(request: Request, { params }: RouteParams) {
   try {
-    await connectToDatabase();
+    const supabase = getSupabaseAdmin();
     const { id } = await params;
-    const project = await Project.findById(id).populate('clientId').populate('employees').lean();
+
+    const { data: project, error } = await supabase
+      .from('projects')
+      .select('*, client:clients(*), project_employees(employee:employees(*))')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (error) throw error;
     if (!project) {
       return Response.json({ error: 'Project not found' }, { status: 404 });
     }
-    return Response.json(project);
+
+    return Response.json(mapProject(project));
   } catch (error: any) {
-    return Response.json({ error: error.message || 'Failed to fetch project' }, { status: 500 });
+    return Response.json(
+      { error: error.message || 'Failed to fetch project' },
+      { status: 500 }
+    );
   }
 }
 
 export async function PUT(request: Request, { params }: RouteParams) {
   try {
-    await connectToDatabase();
+    const supabase = getSupabaseAdmin();
     const { id } = await params;
     const body = await request.json();
-    const { name, clientId, description, startDate, endDate, status, employees } = body;
+    const {
+      name,
+      clientId,
+      description,
+      startDate,
+      endDate,
+      status,
+      employees,
+    } = body;
 
-    const project = await Project.findById(id);
-    if (!project) {
+    const { data: existing, error: fetchErr } = await supabase
+      .from('projects')
+      .select('id')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (fetchErr) throw fetchErr;
+    if (!existing) {
       return Response.json({ error: 'Project not found' }, { status: 404 });
     }
 
-    if (name !== undefined) project.name = name;
-    if (clientId !== undefined) project.clientId = clientId;
-    if (description !== undefined) project.description = description;
-    if (startDate !== undefined) project.startDate = new Date(startDate);
-    if (endDate !== undefined) project.endDate = new Date(endDate);
-    if (status !== undefined) project.status = status;
-    if (employees !== undefined) project.employees = employees;
+    const updates: Record<string, any> = {};
+    if (name !== undefined) updates.name = name;
+    if (clientId !== undefined) updates.client_id = clientId;
+    if (description !== undefined) updates.description = description;
+    if (startDate !== undefined) updates.start_date = new Date(startDate).toISOString();
+    if (endDate !== undefined) updates.end_date = new Date(endDate).toISOString();
+    if (status !== undefined) updates.status = status;
 
-    await project.save();
-    return Response.json(project);
+    if (Object.keys(updates).length > 0) {
+      const { error: updateErr } = await supabase
+        .from('projects')
+        .update(updates)
+        .eq('id', id);
+      if (updateErr) throw updateErr;
+    }
+
+    if (employees !== undefined && Array.isArray(employees)) {
+      await supabase.from('project_employees').delete().eq('project_id', id);
+
+      if (employees.length > 0) {
+        const junctionRows = employees.map((emp: any) => ({
+          project_id: id,
+          employee_id: typeof emp === 'object' ? emp._id || emp.id : emp,
+        }));
+        const { error: insertErr } = await supabase
+          .from('project_employees')
+          .insert(junctionRows);
+        if (insertErr) throw insertErr;
+      }
+    }
+
+    const { data: hydrated, error: reloadErr } = await supabase
+      .from('projects')
+      .select('*, client:clients(*), project_employees(employee:employees(*))')
+      .eq('id', id)
+      .single();
+
+    if (reloadErr) throw reloadErr;
+
+    return Response.json(mapProject(hydrated));
   } catch (error: any) {
-    return Response.json({ error: error.message || 'Failed to update project' }, { status: 500 });
+    return Response.json(
+      { error: error.message || 'Failed to update project' },
+      { status: 500 }
+    );
   }
 }

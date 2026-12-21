@@ -7,6 +7,12 @@ import {
   FileText, Loader2, Clock, CheckCircle2, ClipboardList, Send, Edit, Plus, Trash2, Link as LinkIcon
 } from 'lucide-react';
 import Link from 'next/link';
+import {
+  LEAD_STAGES,
+  LeadStatus,
+  getLeadStageMeta,
+  normalizeLeadStatus,
+} from '@/lib/leadStatuses';
 
 export default function LeadProfilePage() {
   const params = useParams();
@@ -52,7 +58,7 @@ export default function LeadProfilePage() {
           company: json.lead.company || '',
           email: json.lead.email || '',
           phone: json.lead.phone || '',
-          status: json.lead.status || 'new',
+          status: normalizeLeadStatus(json.lead.status),
           notes: json.lead.notes || '',
           links: json.lead.links || []
         });
@@ -246,11 +252,11 @@ export default function LeadProfilePage() {
                 <div>
                   <label className="text-xs font-semibold text-muted-foreground mb-1 block">Status</label>
                   <select value={editData.status} onChange={(e) => setEditData({...editData, status: e.target.value})} className="w-full bg-secondary/50 border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-primary">
-                    <option value="new">New</option>
-                    <option value="contacted">Contacted</option>
-                    <option value="proposal_sent">Proposal Sent</option>
-                    <option value="converted">Converted</option>
-                    <option value="lost">Lost</option>
+                    {LEAD_STAGES.map((stage) => (
+                      <option key={stage.key} value={stage.key}>
+                        {stage.label}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div>
@@ -297,8 +303,35 @@ export default function LeadProfilePage() {
                   <p className="text-sm text-muted-foreground font-medium mt-1 flex items-center justify-center gap-1.5">
                     <Building2 size={14} className="text-primary" /> {lead.company}
                   </p>
-                  <div className="mt-3 px-3 py-1 bg-secondary text-foreground rounded-full text-[10px] font-bold uppercase tracking-wider">
-                    Status: {lead.status}
+                  <div className="mt-3 flex items-center gap-2">
+                    <select
+                      aria-label="Pipeline Stage"
+                      value={normalizeLeadStatus(lead.status)}
+                      onChange={async (e) => {
+                        const nextStage = e.target.value as LeadStatus;
+                        const res = await fetch(`/api/leads/${id}`, {
+                          method: 'PUT',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ status: nextStage }),
+                        });
+                        if (res.ok) {
+                          await fetchData();
+                        }
+                      }}
+                      className={`px-3 py-1 rounded-full text-xs font-bold cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/40 ${
+                        getLeadStageMeta(lead.status).badgeClass
+                      }`}
+                    >
+                      {LEAD_STAGES.map((stage) => (
+                        <option
+                          key={stage.key}
+                          value={stage.key}
+                          className="bg-card text-foreground font-semibold"
+                        >
+                          {stage.label}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                 </div>
 

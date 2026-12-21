@@ -1,37 +1,72 @@
-import { NextRequest, NextResponse } from 'next/server';
-import mongoose from 'mongoose';
-import Proposal from '@/models/Proposal';
-import Invoice from '@/models/Invoice';
-import Project from '@/models/Project';
-import Client from '@/models/Client';
-import Lead from '@/models/Lead';
-import { connectToDatabase } from '@/lib/db';
+import { NextRequest } from 'next/server';
+import { getSupabaseAdmin } from '@/lib/db';
+import {
+  mapClient,
+  mapInvoice,
+  mapLead,
+  mapProject,
+  mapProposal,
+} from '@/lib/mappers';
 
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    await connectToDatabase();
+    const supabase = getSupabaseAdmin();
     const { id } = await params;
 
-    const client = await Client.findById(id).lean();
-    if (!client) {
+    const { data: clientRow, error: clientError } = await supabase
+      .from('clients')
+      .select('*')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (clientError) throw clientError;
+    if (!clientRow) {
       return Response.json({ error: 'Client not found' }, { status: 404 });
     }
 
-    const lead = client.leadId ? await Lead.findById(client.leadId).lean() : null;
+    const leadPromise = clientRow.lead_id
+      ? supabase
+          .from('leads')
+          .select('*')
+          .eq('id', clientRow.lead_id)
+          .maybeSingle()
+      : Promise.resolve({ data: null, error: null });
 
-    const [proposals, invoices, projects] = await Promise.all([
-      Proposal.find({ clientId: id }).sort({ createdAt: -1 }).lean(),
-      Invoice.find({ clientId: id }).sort({ createdAt: -1 }).lean(),
-      Project.find({ clientId: id }).sort({ createdAt: -1 }).lean(),
+    const [leadRes, proposalsRes, invoicesRes, projectsRes] = await Promise.all([
+      leadPromise,
+      supabase
+        .from('proposals')
+        .select('*')
+        .eq('client_id', id)
+        .order('created_at', { ascending: false }),
+      supabase
+        .from('invoices')
+        .select('*')
+        .eq('client_id', id)
+        .order('created_at', { ascending: false }),
+      supabase
+        .from('projects')
+        .select('*, project_employees(employee:employees(*))')
+        .eq('client_id', id)
+        .order('created_at', { ascending: false }),
     ]);
 
-    // Format logs
-    const logs = [];
+    if (leadRes.error) throw leadRes.error;
+    if (proposalsRes.error) throw proposalsRes.error;
+    if (invoicesRes.error) throw invoicesRes.error;
+    if (projectsRes.error) throw projectsRes.error;
 
-    // Client Creation
+    const client = mapClient(clientRow)!;
+    const lead = leadRes.data ? mapLead(leadRes.data) : null;
+    const proposals = (proposalsRes.data || []).map((row) => mapProposal(row)!);
+    const invoices = (invoicesRes.data || []).map((row) => mapInvoice(row)!);
+    const projects = (projectsRes.data || []).map((row) => mapProject(row)!);
+
+    const logs: any[] = [];
+
     logs.push({
       _id: `client-created-${client._id}`,
       type: 'client_created',
@@ -40,7 +75,6 @@ export async function GET(
       description: `Client account for ${client.companyName} was created.`,
     });
 
-    // Followups from lead
     if (lead && lead.followups) {
       lead.followups.forEach((f: any) => {
         logs.push({
@@ -53,7 +87,6 @@ export async function GET(
       });
     }
 
-    // Proposals
     proposals.forEach((p: any) => {
       logs.push({
         _id: `proposal-created-${p._id}`,
@@ -62,18 +95,17 @@ export async function GET(
         title: 'Proposal Created',
         description: `Proposal "${p.title}" was generated.`,
       });
-      if (p.status === 'accepted' || p.status === 'signed') {
+      if (p.status === 'completed' || p.status === 'accepted' || p.status === 'signed') {
         logs.push({
           _id: `proposal-accepted-${p._id}`,
           type: 'proposal_accepted',
-          date: p.updatedAt || p.createdAt, // Ideally there would be a signedAt date
+          date: p.signedAt || p.updatedAt || p.createdAt,
           title: 'Proposal Accepted',
           description: `Proposal "${p.title}" was accepted.`,
         });
       }
     });
 
-    // Invoices
     invoices.forEach((i: any) => {
       logs.push({
         _id: `invoice-created-${i._id}`,
@@ -93,7 +125,6 @@ export async function GET(
       }
     });
 
-    // Projects
     projects.forEach((p: any) => {
       logs.push({
         _id: `project-created-${p._id}`,
@@ -116,6 +147,9 @@ export async function GET(
     });
   } catch (error: any) {
     console.error('Error fetching client docs:', error);
-    return Response.json({ error: error.message || 'Failed to fetch client docs' }, { status: 500 });
+    return Response.json(
+      { error: error.message || 'Failed to fetch client docs' },
+      { status: 500 }
+    );
   }
 }

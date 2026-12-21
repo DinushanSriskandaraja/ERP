@@ -1,10 +1,12 @@
-import { NextResponse } from 'next/server';
-import { connectToDatabase } from '@/lib/db';
-import Employee from '@/models/Employee';
+import { getSupabaseAdmin } from '@/lib/db';
+import { mapEmployee } from '@/lib/mappers';
 
-export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function PUT(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
   try {
-    await connectToDatabase();
+    const supabase = getSupabaseAdmin();
     const { id } = await params;
     const body = await request.json();
     const { status } = body;
@@ -13,18 +15,24 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
       return Response.json({ error: 'Invalid status value' }, { status: 400 });
     }
 
-    const updatedEmployee = await Employee.findByIdAndUpdate(
-      id,
-      { status },
-      { new: true }
-    );
+    const { data, error } = await supabase
+      .from('employees')
+      .update({ status })
+      .eq('id', id)
+      .select('*')
+      .maybeSingle();
 
-    if (!updatedEmployee) {
+    if (error) throw error;
+
+    if (!data) {
       return Response.json({ error: 'Employee not found' }, { status: 404 });
     }
 
-    return Response.json(updatedEmployee);
+    return Response.json(mapEmployee(data, false));
   } catch (error: any) {
-    return Response.json({ error: error.message || 'Failed to update employee status' }, { status: 500 });
+    return Response.json(
+      { error: error.message || 'Failed to update employee status' },
+      { status: 500 }
+    );
   }
 }

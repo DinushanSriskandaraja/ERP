@@ -1,13 +1,9 @@
-import { NextResponse } from 'next/server';
-import { connectToDatabase } from '@/lib/db';
-import Proposal from '@/models/Proposal';
-import Lead from '@/models/Lead';
-import Client from '@/models/Client';
+import { getSupabaseAdmin } from '@/lib/db';
 import { sendProposalEmail } from '@/lib/mail';
 
 export async function POST(request: Request) {
   try {
-    await connectToDatabase();
+    const supabase = getSupabaseAdmin();
     const body = await request.json();
     const { proposalId } = body;
 
@@ -15,10 +11,13 @@ export async function POST(request: Request) {
       return Response.json({ error: 'Missing proposal ID' }, { status: 400 });
     }
 
-    const proposal = await Proposal.findById(proposalId)
-      .populate('leadId')
-      .populate('clientId');
+    const { data: proposal, error } = await supabase
+      .from('proposals')
+      .select('*, lead:leads(*), client:clients(*)')
+      .eq('id', proposalId)
+      .maybeSingle();
 
+    if (error) throw error;
     if (!proposal) {
       return Response.json({ error: 'Proposal not found' }, { status: 404 });
     }
@@ -26,27 +25,31 @@ export async function POST(request: Request) {
     let recipientEmail = '';
     let recipientName = '';
 
-    if (proposal.clientId) {
-      const client = proposal.clientId as any;
-      recipientEmail = client.email;
-      recipientName = client.contactName || 'Client';
-    } else if (proposal.leadId) {
-      const lead = proposal.leadId as any;
-      recipientEmail = lead.email;
-      recipientName = lead.name || 'Lead';
+    if (proposal.client) {
+      recipientEmail = proposal.client.email;
+      recipientName = proposal.client.contact_name || 'Client';
+    } else if (proposal.lead) {
+      recipientEmail = proposal.lead.email;
+      recipientName = proposal.lead.name || 'Lead';
     }
 
     if (!recipientEmail) {
-      return Response.json({ error: 'Recipient email address not found on Lead or Client' }, { status: 400 });
+      return Response.json(
+        { error: 'Recipient email address not found on Lead or Client' },
+        { status: 400 }
+      );
     }
 
-    // Format currency string
     const currency = proposal.currency || 'USD';
-    const amountStr = currency === 'LKR'
-      ? `Rs. ${proposal.totalAmount.toLocaleString('en-US')} LKR`
-      : new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(proposal.totalAmount);
+    const totalAmount = Number(proposal.total_amount || 0);
+    const amountStr =
+      currency === 'LKR'
+        ? `Rs. ${totalAmount.toLocaleString('en-US')} LKR`
+        : new Intl.NumberFormat('en-US', {
+            style: 'currency',
+            currency: ['USD', 'GBP', 'AUD'].includes(currency) ? currency : 'USD',
+          }).format(totalAmount);
 
-    // Send email
     const emailResult = await sendProposalEmail(
       recipientEmail,
       recipientName,
@@ -56,22 +59,35 @@ export async function POST(request: Request) {
     );
 
     if (!emailResult) {
-      return Response.json({ error: 'Failed to dispatch email' }, { status: 500 });
+      return Response.json(
+        { error: 'Failed to dispatch email' },
+        { status: 500 }
+      );
     }
 
-    // Update status if it was 'saved'
     if (proposal.status === 'saved') {
-      proposal.status = 'shared';
-      await proposal.save();
+      await supabase
+        .from('proposals')
+        .update({ status: 'shared' })
+        .eq('id', proposal.id);
     }
 
-    // Update lead status to proposal_sent if associated with a lead
-    if (proposal.leadId) {
-      await Lead.findByIdAndUpdate(proposal.leadId._id, { status: 'proposal_sent' });
+    if (proposal.lead_id) {
+      await supabase
+        .from('leads')
+        .update({ status: 'proposal_sent' })
+        .eq('id', proposal.lead_id)
+        .neq('status', 'sale_win');
     }
 
-    return Response.json({ success: true, message: 'Proposal email dispatched successfully' });
+    return Response.json({
+      success: true,
+      message: 'Proposal email dispatched successfully',
+    });
   } catch (error: any) {
-    return Response.json({ error: error.message || 'Failed to send proposal email' }, { status: 500 });
+    return Response.json(
+      { error: error.message || 'Failed to send proposal email' },
+      { status: 500 }
+    );
   }
 }
