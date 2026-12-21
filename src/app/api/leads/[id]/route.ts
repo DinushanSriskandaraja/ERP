@@ -38,7 +38,7 @@ export async function PUT(request: Request, { params }: RouteParams) {
     const supabase = getSupabaseAdmin();
     const { id } = await params;
     const body = await request.json();
-    const { status, notes, followupNote, name, company, email, phone, links } = body;
+    const { status, notes, followupNote, name, company, email, phone, links, criteria } = body;
 
     const { data: existing, error: fetchError } = await supabase
       .from('leads')
@@ -58,6 +58,9 @@ export async function PUT(request: Request, { params }: RouteParams) {
     if (phone) updates.phone = phone;
     if (status) updates.status = normalizeLeadStatus(status);
     if (notes !== undefined) updates.notes = notes;
+    if (criteria !== undefined && typeof criteria === 'object') {
+      updates.criteria = criteria;
+    }
 
     if (links !== undefined) {
       if (Array.isArray(links) && links.length > 5) {

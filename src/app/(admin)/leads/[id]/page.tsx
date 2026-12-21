@@ -4,15 +4,18 @@ import React, { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { 
   ArrowLeft, Building2, Mail, Phone, Calendar, 
-  FileText, Loader2, Clock, CheckCircle2, ClipboardList, Send, Edit, Plus, Trash2, Link as LinkIcon
+  FileText, Loader2, Clock, CheckCircle2, ClipboardList, Send, Edit, Plus, Trash2, Link as LinkIcon, ListChecks, Circle
 } from 'lucide-react';
 import Link from 'next/link';
 import {
+  CRITERIA_LABELS,
   LEAD_STAGES,
   LeadStatus,
+  countCompletedCriteria,
   getLeadStageMeta,
   normalizeLeadStatus,
 } from '@/lib/leadStatuses';
+import type { ILeadCriteria } from '@/models/Lead';
 
 export default function LeadProfilePage() {
   const params = useParams();
@@ -42,7 +45,8 @@ export default function LeadProfilePage() {
     phone: '',
     status: '',
     notes: '',
-    links: [] as { name: string, url: string }[]
+    links: [] as { name: string, url: string }[],
+    criteria: {} as ILeadCriteria,
   });
   const [savingEdit, setSavingEdit] = useState(false);
 
@@ -60,7 +64,8 @@ export default function LeadProfilePage() {
           phone: json.lead.phone || '',
           status: normalizeLeadStatus(json.lead.status),
           notes: json.lead.notes || '',
-          links: json.lead.links || []
+          links: json.lead.links || [],
+          criteria: json.lead.criteria || {},
         });
       } else {
         console.error(json.error);
@@ -264,6 +269,95 @@ export default function LeadProfilePage() {
                   <textarea value={editData.notes} onChange={(e) => setEditData({...editData, notes: e.target.value})} className="w-full bg-secondary/50 border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-primary resize-none h-20" />
                 </div>
 
+                <div className="pt-2 border-t border-border/50 space-y-2.5">
+                  <label className="text-xs font-bold text-foreground block">Prospect Criteria Checklist</label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <select
+                      value={editData.criteria?.marketScope || ''}
+                      onChange={(e) => {
+                        const nextScope = e.target.value as any;
+                        setEditData({
+                          ...editData,
+                          criteria: {
+                            ...editData.criteria,
+                            marketScope: nextScope,
+                            country: nextScope === 'international' ? editData.criteria?.country || '' : '',
+                          },
+                        });
+                      }}
+                      className="w-full bg-secondary/50 border border-border rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-primary"
+                    >
+                      <option value="">Market: Unset</option>
+                      <option value="local">Local</option>
+                      <option value="international">International</option>
+                    </select>
+                    {editData.criteria?.marketScope === 'international' && (
+                      <input
+                        type="text"
+                        placeholder="Country (e.g. UK, USA)"
+                        value={editData.criteria?.country || ''}
+                        onChange={(e) => setEditData({ ...editData, criteria: { ...editData.criteria, country: e.target.value } })}
+                        className="w-full bg-secondary/50 border border-border rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-primary"
+                      />
+                    )}
+                    <input
+                      type="text"
+                      placeholder="Industry (e.g. SaaS, Retail)"
+                      value={editData.criteria?.industry || ''}
+                      onChange={(e) => setEditData({ ...editData, criteria: { ...editData.criteria, industry: e.target.value } })}
+                      className="w-full bg-secondary/50 border border-border rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-primary"
+                    />
+                    <select
+                      value={editData.criteria?.businessSize || ''}
+                      onChange={(e) => setEditData({ ...editData, criteria: { ...editData.criteria, businessSize: e.target.value as any } })}
+                      className="w-full bg-secondary/50 border border-border rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-primary"
+                    >
+                      <option value="">Size: Unset</option>
+                      <option value="new">New Business</option>
+                      <option value="small">Small Business</option>
+                      <option value="established">Established</option>
+                      <option value="corporate">Corporate</option>
+                    </select>
+                    <select
+                      value={editData.criteria?.requirementStatus || ''}
+                      onChange={(e) => setEditData({ ...editData, criteria: { ...editData.criteria, requirementStatus: e.target.value as any } })}
+                      className="w-full bg-secondary/50 border border-border rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-primary"
+                    >
+                      <option value="">Requirement: Unset</option>
+                      <option value="high">High</option>
+                      <option value="medium">Medium</option>
+                      <option value="low">Low</option>
+                    </select>
+                    <input
+                      type="text"
+                      placeholder="Budget (e.g. $5,000)"
+                      value={editData.criteria?.budget || ''}
+                      onChange={(e) => setEditData({ ...editData, criteria: { ...editData.criteria, budget: e.target.value } })}
+                      className="w-full bg-secondary/50 border border-border rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-primary"
+                    />
+                    <select
+                      value={editData.criteria?.decisionMakerAccess || ''}
+                      onChange={(e) => setEditData({ ...editData, criteria: { ...editData.criteria, decisionMakerAccess: e.target.value as any } })}
+                      className="w-full bg-secondary/50 border border-border rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-primary"
+                    >
+                      <option value="">Decision-Maker: Unset</option>
+                      <option value="direct_owner">Direct Owner</option>
+                      <option value="assigned_contact">Assigned Contact</option>
+                      <option value="someone_to_contact">Someone to Contact</option>
+                    </select>
+                    <select
+                      value={editData.criteria?.communicationInterest || ''}
+                      onChange={(e) => setEditData({ ...editData, criteria: { ...editData.criteria, communicationInterest: e.target.value as any } })}
+                      className="w-full bg-secondary/50 border border-border rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-primary"
+                    >
+                      <option value="">Interest: Unset</option>
+                      <option value="high">High Interest</option>
+                      <option value="medium">Moderate Interest</option>
+                      <option value="low">Low Interest</option>
+                    </select>
+                  </div>
+                </div>
+
                 <div className="pt-2 border-t border-border/50">
                   <div className="flex items-center justify-between mb-2">
                     <label className="text-xs font-semibold text-muted-foreground">Links (Max 5)</label>
@@ -402,6 +496,84 @@ export default function LeadProfilePage() {
               </>
             )}
           </div>
+
+          {/* Prospect Criteria Checklist */}
+          {!isEditing && (
+            <div className="bg-card border border-border rounded-3xl p-6 shadow-xs space-y-3.5">
+              <div className="flex items-center justify-between">
+                <h3 className="font-bold text-sm text-foreground flex items-center gap-2">
+                  <ListChecks size={16} className="text-primary" />
+                  Criteria Checklist
+                </h3>
+                <span className="px-2 py-0.5 rounded-full bg-secondary text-secondary-foreground text-[11px] font-bold tabular-nums">
+                  {countCompletedCriteria(lead.criteria)} / 7
+                </span>
+              </div>
+              <div className="space-y-2 text-xs">
+                {[
+                  {
+                    label: 'Market',
+                    value: lead.criteria?.marketScope
+                      ? `${CRITERIA_LABELS.marketScope[lead.criteria.marketScope as keyof typeof CRITERIA_LABELS.marketScope]}${
+                          lead.criteria.marketScope === 'international' && lead.criteria.country
+                            ? ` (${lead.criteria.country})`
+                            : ''
+                        }`
+                      : '',
+                  },
+                  {
+                    label: 'Industry',
+                    value: lead.criteria?.industry || '',
+                  },
+                  {
+                    label: 'Business Size',
+                    value: lead.criteria?.businessSize
+                      ? CRITERIA_LABELS.businessSize[lead.criteria.businessSize as keyof typeof CRITERIA_LABELS.businessSize]
+                      : '',
+                  },
+                  {
+                    label: 'Requirement',
+                    value: lead.criteria?.requirementStatus
+                      ? CRITERIA_LABELS.requirementStatus[lead.criteria.requirementStatus as keyof typeof CRITERIA_LABELS.requirementStatus]
+                      : '',
+                  },
+                  {
+                    label: 'Budget',
+                    value: lead.criteria?.budget || '',
+                  },
+                  {
+                    label: 'Decision-Maker',
+                    value: lead.criteria?.decisionMakerAccess
+                      ? CRITERIA_LABELS.decisionMakerAccess[lead.criteria.decisionMakerAccess as keyof typeof CRITERIA_LABELS.decisionMakerAccess]
+                      : '',
+                  },
+                  {
+                    label: 'Comm. & Interest',
+                    value: lead.criteria?.communicationInterest
+                      ? CRITERIA_LABELS.communicationInterest[lead.criteria.communicationInterest as keyof typeof CRITERIA_LABELS.communicationInterest]
+                      : '',
+                  },
+                ].map((row) => (
+                  <div
+                    key={row.label}
+                    className="flex items-center justify-between gap-2 p-2 rounded-xl bg-muted/40 border border-border/60"
+                  >
+                    <div className="flex items-center gap-2 text-muted-foreground">
+                      {row.value ? (
+                        <CheckCircle2 size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      ) : (
+                        <Circle size={14} className="text-muted-foreground/40 shrink-0" />
+                      )}
+                      <span>{row.label}</span>
+                    </div>
+                    <span className={`font-semibold text-right ${row.value ? 'text-foreground' : 'text-muted-foreground/60 italic'}`}>
+                      {row.value || 'Not set'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Quick Followup Form */}
           {!isEditing && (

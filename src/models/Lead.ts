@@ -11,6 +11,17 @@ export interface ILink {
   url: string;
 }
 
+export interface ILeadCriteria {
+  marketScope?: 'local' | 'international' | '';
+  country?: string;
+  industry?: string;
+  businessSize?: 'new' | 'small' | 'established' | 'corporate' | '';
+  requirementStatus?: 'high' | 'medium' | 'low' | '';
+  budget?: string;
+  decisionMakerAccess?: 'direct_owner' | 'assigned_contact' | 'someone_to_contact' | '';
+  communicationInterest?: 'high' | 'medium' | 'low' | '';
+}
+
 export interface ILead {
   _id: string;
   id: string;
@@ -20,6 +31,7 @@ export interface ILead {
   phone: string;
   status: LeadStatus;
   notes: string;
+  criteria?: ILeadCriteria;
   followups: IFollowUp[];
   links: ILink[];
   createdAt: string;

@@ -89,6 +89,7 @@ create table if not exists public.leads (
     )
   ),
   notes text not null default '',
+  criteria jsonb not null default '{}'::jsonb,
   followups jsonb not null default '[]'::jsonb,
   links jsonb not null default '[]'::jsonb,
   created_at timestamptz not null default now()

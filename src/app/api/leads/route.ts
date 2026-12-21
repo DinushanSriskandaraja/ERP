@@ -27,12 +27,14 @@ export async function POST(request: Request) {
     const supabase = getSupabaseAdmin();
     const body = await request.json();
 
-    const { name, company, email, phone, notes, status } = body;
+    const { name, company, email, phone, notes, status, criteria } = body;
     if (!name || !company || !email || !phone) {
       return Response.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
     const initialStatus = normalizeLeadStatus(status);
+    const cleanCriteria =
+      criteria && typeof criteria === 'object' ? criteria : {};
 
     const { data, error } = await supabase
       .from('leads')
@@ -42,6 +44,7 @@ export async function POST(request: Request) {
         email,
         phone,
         notes: notes || '',
+        criteria: cleanCriteria,
         status: initialStatus,
         followups: [],
         links: [],

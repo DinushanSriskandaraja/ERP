@@ -64,6 +64,7 @@ export function mapLead(row: any) {
     phone: row.phone,
     status: normalizeLeadStatus(row.status),
     notes: row.notes ?? '',
+    criteria: row.criteria && typeof row.criteria === 'object' ? row.criteria : {},
     followups: Array.isArray(row.followups) ? row.followups : [],
     links: Array.isArray(row.links) ? row.links : [],
     createdAt: row.created_at,

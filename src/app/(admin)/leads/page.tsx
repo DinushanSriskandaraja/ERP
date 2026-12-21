@@ -17,14 +17,18 @@ import {
   X,
   AlertCircle,
   CheckCircle2,
+  ListChecks,
 } from 'lucide-react';
 import Link from 'next/link';
 import {
+  CRITERIA_LABELS,
   LEAD_STAGES,
   LeadStatus,
+  countCompletedCriteria,
   getLeadStageMeta,
   normalizeLeadStatus,
 } from '@/lib/leadStatuses';
+import type { ILeadCriteria } from '@/models/Lead';
 
 interface FollowUp {
   _id?: string;
@@ -40,6 +44,7 @@ interface Lead {
   phone: string;
   status: LeadStatus;
   notes: string;
+  criteria?: ILeadCriteria;
   followups: FollowUp[];
   createdAt: string;
 }
@@ -69,6 +74,16 @@ export default function LeadsPage() {
   const [phone, setPhone] = useState('');
   const [initialStatus, setInitialStatus] = useState<LeadStatus>('prospect');
   const [notes, setNotes] = useState('');
+  const [criteria, setCriteria] = useState<ILeadCriteria>({
+    marketScope: '',
+    country: '',
+    industry: '',
+    businessSize: '',
+    requirementStatus: '',
+    budget: '',
+    decisionMakerAccess: '',
+    communicationInterest: '',
+  });
   const [formSubmitting, setFormSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
 
@@ -123,6 +138,7 @@ export default function LeadsPage() {
           phone,
           notes,
           status: initialStatus,
+          criteria,
         }),
       });
 
@@ -146,6 +162,16 @@ export default function LeadsPage() {
       setEmail('');
       setPhone('');
       setNotes('');
+      setCriteria({
+        marketScope: '',
+        country: '',
+        industry: '',
+        businessSize: '',
+        requirementStatus: '',
+        budget: '',
+        decisionMakerAccess: '',
+        communicationInterest: '',
+      });
       setInitialStatus('prospect');
       setShowAddModal(false);
     } catch (err: any) {
@@ -540,6 +566,48 @@ export default function LeadsPage() {
                           </p>
                         )}
 
+                        {/* Criteria summary tags */}
+                        {countCompletedCriteria(lead.criteria) > 0 && (
+                          <div className="mt-2.5 flex flex-wrap gap-1">
+                            {lead.criteria?.marketScope && (
+                              <span className="px-1.5 py-0.5 rounded-md bg-secondary text-secondary-foreground text-[10px] font-semibold">
+                                {CRITERIA_LABELS.marketScope[lead.criteria.marketScope]}
+                                {lead.criteria.marketScope === 'international' && lead.criteria.country
+                                  ? ` · ${lead.criteria.country}`
+                                  : ''}
+                              </span>
+                            )}
+                            {lead.criteria?.industry && (
+                              <span className="px-1.5 py-0.5 rounded-md bg-secondary text-secondary-foreground text-[10px] font-semibold">
+                                {lead.criteria.industry}
+                              </span>
+                            )}
+                            {lead.criteria?.businessSize && (
+                              <span className="px-1.5 py-0.5 rounded-md bg-secondary text-secondary-foreground text-[10px] font-semibold">
+                                {CRITERIA_LABELS.businessSize[lead.criteria.businessSize]}
+                              </span>
+                            )}
+                            {lead.criteria?.requirementStatus && (
+                              <span
+                                className={`px-1.5 py-0.5 rounded-md text-[10px] font-semibold ${
+                                  lead.criteria.requirementStatus === 'high'
+                                    ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/50 dark:text-rose-300'
+                                    : lead.criteria.requirementStatus === 'medium'
+                                    ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300'
+                                    : 'bg-secondary text-secondary-foreground'
+                                }`}
+                              >
+                                {CRITERIA_LABELS.requirementStatus[lead.criteria.requirementStatus]}
+                              </span>
+                            )}
+                            {lead.criteria?.budget && (
+                              <span className="px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300 text-[10px] font-semibold tabular-nums">
+                                {lead.criteria.budget}
+                              </span>
+                            )}
+                          </div>
+                        )}
+
                         {/* Card footer: date, followups count, quick stage selector */}
                         <div className="mt-3 pt-2.5 border-t border-border/60 flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2 text-[10px] text-muted-foreground tabular-nums">
@@ -735,7 +803,7 @@ export default function LeadsPage() {
       {/* Add Lead Modal */}
       {showAddModal && (
         <div className="fixed inset-0 bg-black/45 backdrop-blur-xs flex items-center justify-center z-50 p-4">
-          <div className="bg-card border border-border w-full max-w-md rounded-2xl shadow-xl overflow-hidden max-h-[90vh] flex flex-col">
+          <div className="bg-card border border-border w-full max-w-2xl rounded-2xl shadow-xl overflow-hidden max-h-[90vh] flex flex-col">
             <div className="px-6 py-4 border-b border-border bg-muted/40 flex justify-between items-center shrink-0">
               <span className="font-bold text-foreground">Add New CRM Lead</span>
               <button
@@ -844,6 +912,269 @@ export default function LeadsPage() {
                   placeholder="Notes about client requirements or background..."
                   className="w-full text-xs p-3 rounded-xl border border-border bg-transparent focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary resize-none h-20"
                 />
+              </div>
+
+              {/* Prospect Criteria Checklist */}
+              <div className="rounded-2xl border border-border bg-muted/30 p-4 space-y-3.5">
+                <div className="flex items-center justify-between gap-2 border-b border-border/70 pb-2.5">
+                  <div className="flex items-center gap-2">
+                    <ListChecks size={16} className="text-primary shrink-0" />
+                    <div>
+                      <h3 className="text-xs font-bold text-foreground">
+                        Prospect Criteria Checklist
+                      </h3>
+                      <p className="text-[11px] text-muted-foreground">
+                        Qualify the prospect while creating the lead record.
+                      </p>
+                    </div>
+                  </div>
+                  <span className="px-2.5 py-0.5 rounded-full bg-secondary text-secondary-foreground text-[11px] font-bold tabular-nums shrink-0">
+                    {countCompletedCriteria(criteria)} / 7 checked
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  {/* 1. Local or International */}
+                  <div className="space-y-1.5">
+                    <label className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1.5">
+                      <CheckCircle2
+                        size={12}
+                        className={
+                          criteria.marketScope
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : 'text-muted-foreground/40'
+                        }
+                      />
+                      <span>Market Scope</span>
+                    </label>
+                    <select
+                      value={criteria.marketScope || ''}
+                      onChange={(e) => {
+                        const nextScope = e.target.value as ILeadCriteria['marketScope'];
+                        setCriteria({
+                          ...criteria,
+                          marketScope: nextScope,
+                          country: nextScope === 'international' ? criteria.country || '' : '',
+                        });
+                      }}
+                      className="w-full text-xs p-2.5 rounded-xl border border-border bg-card text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                    >
+                      <option value="">-- Select Local / International --</option>
+                      <option value="local">Local</option>
+                      <option value="international">International</option>
+                    </select>
+                  </div>
+
+                  {/* Country (shown when International is selected) or Industry */}
+                  {criteria.marketScope === 'international' && (
+                    <div className="space-y-1.5">
+                      <label className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1.5">
+                        <CheckCircle2
+                          size={12}
+                          className={
+                            criteria.country?.trim()
+                              ? 'text-emerald-600 dark:text-emerald-400'
+                              : 'text-muted-foreground/40'
+                          }
+                        />
+                        <span>Country</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={criteria.country || ''}
+                        onChange={(e) =>
+                          setCriteria({ ...criteria, country: e.target.value })
+                        }
+                        placeholder="e.g. UK, USA, Australia, UAE"
+                        className="w-full text-xs p-2.5 rounded-xl border border-border bg-card text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                      />
+                    </div>
+                  )}
+
+                  {/* Industry */}
+                  <div className="space-y-1.5">
+                    <label className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1.5">
+                      <CheckCircle2
+                        size={12}
+                        className={
+                          criteria.industry?.trim()
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : 'text-muted-foreground/40'
+                        }
+                      />
+                      <span>Industry</span>
+                    </label>
+                    <input
+                      type="text"
+                      list="lead-industry-options"
+                      value={criteria.industry || ''}
+                      onChange={(e) =>
+                        setCriteria({ ...criteria, industry: e.target.value })
+                      }
+                      placeholder="e.g. E-commerce, Healthcare, SaaS"
+                      className="w-full text-xs p-2.5 rounded-xl border border-border bg-card text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                    />
+                    <datalist id="lead-industry-options">
+                      <option value="E-commerce & Retail" />
+                      <option value="Technology & SaaS" />
+                      <option value="Healthcare & Medical" />
+                      <option value="Real Estate & Construction" />
+                      <option value="Finance & Insurance" />
+                      <option value="Education & EdTech" />
+                      <option value="Hospitality & Travel" />
+                      <option value="Manufacturing & Logistics" />
+                      <option value="Media & Marketing" />
+                    </datalist>
+                  </div>
+
+                  {/* 2. Business Size */}
+                  <div className="space-y-1.5">
+                    <label className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1.5">
+                      <CheckCircle2
+                        size={12}
+                        className={
+                          criteria.businessSize
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : 'text-muted-foreground/40'
+                        }
+                      />
+                      <span>Business Size</span>
+                    </label>
+                    <select
+                      value={criteria.businessSize || ''}
+                      onChange={(e) =>
+                        setCriteria({
+                          ...criteria,
+                          businessSize: e.target.value as ILeadCriteria['businessSize'],
+                        })
+                      }
+                      className="w-full text-xs p-2.5 rounded-xl border border-border bg-card text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                    >
+                      <option value="">-- Select Business Size --</option>
+                      <option value="new">New Business / Startup</option>
+                      <option value="small">Small Business</option>
+                      <option value="established">Established Business</option>
+                      <option value="corporate">Corporate / Enterprise</option>
+                    </select>
+                  </div>
+
+                  {/* 3. Requirement Status */}
+                  <div className="space-y-1.5">
+                    <label className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1.5">
+                      <CheckCircle2
+                        size={12}
+                        className={
+                          criteria.requirementStatus
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : 'text-muted-foreground/40'
+                        }
+                      />
+                      <span>Requirement Status</span>
+                    </label>
+                    <select
+                      value={criteria.requirementStatus || ''}
+                      onChange={(e) =>
+                        setCriteria({
+                          ...criteria,
+                          requirementStatus: e.target
+                            .value as ILeadCriteria['requirementStatus'],
+                        })
+                      }
+                      className="w-full text-xs p-2.5 rounded-xl border border-border bg-card text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                    >
+                      <option value="">-- Select Priority --</option>
+                      <option value="high">High</option>
+                      <option value="medium">Medium</option>
+                      <option value="low">Low</option>
+                    </select>
+                  </div>
+
+                  {/* 4. Budget */}
+                  <div className="space-y-1.5">
+                    <label className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1.5">
+                      <CheckCircle2
+                        size={12}
+                        className={
+                          criteria.budget?.trim()
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : 'text-muted-foreground/40'
+                        }
+                      />
+                      <span>Estimated Budget</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={criteria.budget || ''}
+                      onChange={(e) =>
+                        setCriteria({ ...criteria, budget: e.target.value })
+                      }
+                      placeholder="e.g. 150,000 LKR or $5,000"
+                      className="w-full text-xs p-2.5 rounded-xl border border-border bg-card text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                    />
+                  </div>
+
+                  {/* 5. Access to Decision-Maker */}
+                  <div className="space-y-1.5">
+                    <label className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1.5">
+                      <CheckCircle2
+                        size={12}
+                        className={
+                          criteria.decisionMakerAccess
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : 'text-muted-foreground/40'
+                        }
+                      />
+                      <span>Access to Decision-Maker</span>
+                    </label>
+                    <select
+                      value={criteria.decisionMakerAccess || ''}
+                      onChange={(e) =>
+                        setCriteria({
+                          ...criteria,
+                          decisionMakerAccess: e.target
+                            .value as ILeadCriteria['decisionMakerAccess'],
+                        })
+                      }
+                      className="w-full text-xs p-2.5 rounded-xl border border-border bg-card text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                    >
+                      <option value="">-- Select Access Level --</option>
+                      <option value="direct_owner">Direct Owner</option>
+                      <option value="assigned_contact">Assigned Representative</option>
+                      <option value="someone_to_contact">Someone to Contact</option>
+                    </select>
+                  </div>
+
+                  {/* 6. Communication & Interest */}
+                  <div className="space-y-1.5">
+                    <label className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1.5">
+                      <CheckCircle2
+                        size={12}
+                        className={
+                          criteria.communicationInterest
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : 'text-muted-foreground/40'
+                        }
+                      />
+                      <span>Communication & Interest</span>
+                    </label>
+                    <select
+                      value={criteria.communicationInterest || ''}
+                      onChange={(e) =>
+                        setCriteria({
+                          ...criteria,
+                          communicationInterest: e.target
+                            .value as ILeadCriteria['communicationInterest'],
+                        })
+                      }
+                      className="w-full text-xs p-2.5 rounded-xl border border-border bg-card text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                    >
+                      <option value="">-- Select Engagement --</option>
+                      <option value="high">High (Responsive & Interested)</option>
+                      <option value="medium">Medium (Moderate / Exploring)</option>
+                      <option value="low">Low (Slow Response / Cold)</option>
+                    </select>
+                  </div>
+                </div>
               </div>
 
               <div className="flex justify-end gap-3 pt-3 border-t border-border">

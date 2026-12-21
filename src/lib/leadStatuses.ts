@@ -118,3 +118,49 @@ export function getLeadStageMeta(status?: string | null): LeadStageMeta {
   const normalized = normalizeLeadStatus(status);
   return LEAD_STAGES.find((s) => s.key === normalized) || LEAD_STAGES[0];
 }
+
+export const CRITERIA_LABELS = {
+  marketScope: {
+    local: 'Local',
+    international: 'International',
+  },
+  businessSize: {
+    new: 'New Business',
+    small: 'Small Business',
+    established: 'Established',
+    corporate: 'Corporate',
+  },
+  requirementStatus: {
+    high: 'High Priority',
+    medium: 'Medium Priority',
+    low: 'Low Priority',
+  },
+  decisionMakerAccess: {
+    direct_owner: 'Direct Owner',
+    assigned_contact: 'Assigned Contact',
+    someone_to_contact: 'Someone to Contact',
+  },
+  communicationInterest: {
+    high: 'High Interest',
+    medium: 'Moderate Interest',
+    low: 'Low Interest',
+  },
+} as const;
+
+export function countCompletedCriteria(criteria?: Record<string, any> | null): number {
+  if (!criteria) return 0;
+  const keys = [
+    'marketScope',
+    'industry',
+    'businessSize',
+    'requirementStatus',
+    'budget',
+    'decisionMakerAccess',
+    'communicationInterest',
+  ];
+  return keys.filter((k) => {
+    const val = criteria[k];
+    return typeof val === 'string' && val.trim().length > 0;
+  }).length;
+}
+
